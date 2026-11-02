@@ -308,6 +308,8 @@ function findCustomer(p, good, excludeWarehouses = false, inbound = null) {
 }
 function sendTruck(from, to, good, amount, color) {
   if (!from || !to || amount <= 0) return false;
+  // Cargo only moves between buildings that are actually running.
+  if (!operates(from) || !operates(to)) return false;
   const room = to.type === 'warehouse' ? warehouseRoom(to) : stockLimit(to) - Math.max(0, to.stock || 0);
   amount = Math.min(amount, room, from.type === 'warehouse' ? (from.inventory && from.inventory[good]) || 0 : producerOf(from) ? producerStock(from, good) : good === 'goods' ? from.stock || 0 : 0);
   if (amount <= 0) return false;
@@ -372,7 +374,7 @@ function dispatchTrucks() {
   const room = b => freeRoomOf(b, inbound);
   for (const b of buildings.values()) {
     const p = producerOf(b);
-    if (!p || b.truckCd > 0) continue;
+    if (!p || b.truckCd > 0 || !operates(b)) continue;
     const goods = [p.good, ...Object.keys(p.byproducts || {})];
     for (const good of goods) {
       if (producerStock(b, good) < 10) continue;
@@ -1034,6 +1036,8 @@ function logisticsHour() {
     if (BT[b.type].efficiencyBase) b.efficiency = industryEfficiency(b.type, b.x, b.y);
     const p = producerOf(b);
     if (p) {
+      // No power, no output: the yard stops filling until the grid is back.
+      if (!operates(b)) continue;
       const eff = b.efficiency;
       b.efficiency = eff;
       if (b.type === 'loggingCamp') {
@@ -1067,6 +1071,8 @@ function logisticsHour() {
       continue;
     }
     if (BT[b.type].cat === 'com') {
+      // A shop with no power sells nothing, so it stops working through stock.
+      if (!operates(b)) continue;
       const use = 1 + BT[b.type].cap / 8;
       b.stock = Math.max(0, (b.stock || 0) - use);
     }

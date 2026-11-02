@@ -20,6 +20,9 @@ const TOOLS = {
   'b:gasWell': {cat: 'work', group: 'Resources'}, 'b:seafoodPlant': {cat: 'work', group: 'Resources'},
   'b:shop': {cat: 'com'}, 'b:market': {cat: 'com'}, 'b:mall': {cat: 'com'}, 'b:seafoodMarket': {cat: 'com'},
   'b:woodPlant': {cat: 'power'}, 'b:coalPlant': {cat: 'power'}, 'b:gasPlant': {cat: 'power'}, 'b:hydroPlant': {cat: 'power'}, 'b:solarPlant': {cat: 'power'}, 'b:nuclearPlant': {cat: 'power'},
+  pole:      {cat: 'power', group: 'Electric grid', name: 'Power Pole', kind: 'click', desc: 'A standard pole on one tile. Streets, sidewalks and paths are fine. Every building within 5 blocks can draw power from it.'},
+  tower:     {cat: 'power', group: 'Electric grid', name: 'Heavy-Duty Pole', kind: 'click', desc: 'A 3×3 pylon that feeds buildings within 10 blocks. Power plants only start producing once one stands within reach.'},
+  cable:     {cat: 'power', group: 'Electric grid', name: 'Underground Cable', kind: 'line', desc: 'Bury a cable under streets and lots. Buildings within 3 tiles connect to it. Turn on Underground to see the cables.'},
   'b:farm': {cat: 'rural'}, 'b:orchard': {cat: 'rural'}, 'b:greenhouse': {cat: 'rural'}, 'b:loggingCamp': {cat: 'rural'}, 'b:fishery': {cat: 'rural'},
   'b:school': {cat: 'civic'}, 'b:hospital': {cat: 'civic'}, 'b:airport': {cat: 'civic'},
   'b:fireStation': {cat: 'civic'}, 'b:policeStation': {cat: 'civic'}, 'b:researchLab': {cat: 'civic'}, 'b:billboard': {cat: 'civic', group: 'Policies'},
@@ -87,20 +90,33 @@ function commitLine(tool, sx, sy, ex, ey) {
   const {tiles, dirs} = lineTiles(sx, sy, ex, ey);
   if (tool === 'oneway' && tiles.length === 1) {
     const i = tiles[0]; if (bldAt[i]) return;
+    if (!spendCoins(toolPrice('oneway'))) { toast('Not enough coins to build that road.'); return; }
     if (tile[i] === 1 && oneway[i]) oneway[i] = oneway[i] % 4 + 1; else { if (tile[i] !== 1) walkway[i] = 1; tile[i] = 1; oneway[i] = 2; }
     tree[i] = 0; markTiles([i]); mapChanged(); return;
   }
   if (tool === 'sidewalk') {
-    const add = !(tile[tiles[0]] === 1 && walkway[tiles[0]]); let n = 0;
-    for (const i of tiles) if (tile[i] === 1) { walkway[i] = add ? 1 : 0; n++; }
+    const add = !(tile[tiles[0]] === 1 && walkway[tiles[0]]); let n = 0, bill = 0;
+    for (const i of tiles) if (tile[i] === 1) { n++; if (walkway[i] !== (add ? 1 : 0)) bill++; }
     if (!n) { toast('Sidewalks go along streets. Drag over a street.'); return; }
+    if (bill && !spendCoins(bill * TOOL_PRICE.sidewalk.unit)) { toast('Not enough coins for those sidewalks.'); return; }
+    for (const i of tiles) if (tile[i] === 1) walkway[i] = add ? 1 : 0;
     markTiles(tiles); mapChanged(); return;
   }
   if (tool === 'rail') {
     let n = 0;
-    for (const i of tiles) if (!railOn[i]) { railOn[i] = 1; n++; }
+    for (const i of tiles) if (!railOn[i]) n++;
     if (!n) { toast('There is already metro rail along that line.'); return; }
+    if (!spendCoins(n * TOOL_PRICE.rail.unit)) { toast(`Not enough coins for that rail (${n * TOOL_PRICE.rail.unit}).`); return; }
+    for (const i of tiles) railOn[i] = 1;
     mapChanged(); return;
+  }
+  if (tool === 'cable') {
+    let n = 0;
+    for (const i of tiles) if (canCableAt(i) && !cableOn[i]) n++;
+    if (!n) { toast('Cables need dry ground: not water, and not inside a building.'); return; }
+    if (!spendCoins(n * TOOL_PRICE.cable.unit)) { toast(`Not enough coins for that cable (${n * TOOL_PRICE.cable.unit}).`); return; }
+    for (const i of tiles) if (canCableAt(i)) cableOn[i] = 1;
+    markTiles(tiles); mapChanged(); return;
   }
   if (tool === 'track' || tool === 'track2') {
     let n = 0, blocked = 0;
@@ -110,6 +126,18 @@ function commitLine(tool, sx, sy, ex, ey) {
     const wide = tool === 'track2';
     const axis = Math.abs(ex - sx) >= Math.abs(ey - sy) ? 1 : 2;   // 1 E-W, 2 N-S
     const laid = [];
+    // Charge only for track that is actually new, including the second lane.
+    const fresh = new Set();
+    for (const i of tiles) {
+      if (bldAt[i]) continue;
+      if (!trackOn[i]) fresh.add(i);
+      if (wide) {
+        const x = i % MW, y = (i / MW) | 0;
+        const px = axis === 1 ? x : x + 1, py = axis === 1 ? y + 1 : y;
+        if (px < MW && py < MH) { const j = py * MW + px; if (!bldAt[j] && !trackOn[j]) fresh.add(j); }
+      }
+    }
+    if (fresh.size && !spendCoins(fresh.size * TOOL_PRICE[tool].unit)) { toast(`Not enough coins for that track (${fresh.size * TOOL_PRICE[tool].unit}).`); return; }
     for (const i of tiles) {
       if (bldAt[i]) { blocked++; continue; }
       if (wide) {
@@ -133,6 +161,18 @@ function commitLine(tool, sx, sy, ex, ey) {
     if (blocked) toast(`Laid the line, but ${blocked} tile${blocked === 1 ? '' : 's'} were blocked.`);
     markTiles(laid); mapChanged(); return;
   }
+  // Charge only for tiles this line actually changes.
+  let billable = 0;
+  tiles.forEach((i, k) => {
+    if (bldAt[i]) return;
+    if (tool === 'road') { if (!(tile[i] === 1 && oneway[i] === 0 && walkway[i] === 1)) billable++; }
+    else if (tool === 'country') { if (!(tile[i] === 1 && oneway[i] === 0 && walkway[i] === 0)) billable++; }
+    else if (tool === 'highway') { if (!(tile[i] === 2 && oneway[i] === 0)) billable++; }
+    else if (tool === 'oneway') { if (!(tile[i] === 1 && oneway[i] === dirs[k])) billable++; }
+    else if (tool === 'path') { if (!isRoad(i) && tile[i] !== 3) billable++; }
+  });
+  const unit = (TOOL_PRICE[tool] && TOOL_PRICE[tool].unit) || 0;
+  if (billable && unit && !spendCoins(billable * unit)) { toast(`Not enough coins for that line (${billable * unit}).`); return; }
   let changed = false;
   tiles.forEach((i, k) => {
     if (bldAt[i]) return;
@@ -148,10 +188,21 @@ function commitLine(tool, sx, sy, ex, ey) {
 function commitRect(tool, sx, sy, ex, ey) {
   const tiles = rectTiles(sx, sy, ex, ey);
   if (tool === 'bulldoze') {
+    // Demolition is paid work too: a fee per affected tile plus a share of each
+    // building's value.
+    let cost = 0; const seen = new Set();
+    for (const i of tiles) {
+      if (overlays.underground) { if (railOn[i] || cableOn[i] || trackOn[i]) cost += DEMOLISH_TILE; continue; }
+      if (tile[i] || tree[i] || trackOn[i] || railOn[i] || cableOn[i] || poleOn[i] || towerAt[i] >= 0 || platform[i] || bldAt[i]) cost += DEMOLISH_TILE;
+      const id = bldAt[i];
+      if (id && !seen.has(id)) { seen.add(id); cost += demolishBuildingPrice(B(id)); }
+    }
+    if (cost && !spendCoins(cost)) { toast(`Not enough coins to bulldoze that (${cost}).`); return; }
     const underground = overlays.underground, kill = new Set();
     for (const i of tiles) {
-      if (underground) { railOn[i] = 0; trackOn[i] = 0; trackWide[i] = 0; continue; }
+      if (underground) { railOn[i] = 0; cableOn[i] = 0; trackOn[i] = 0; trackWide[i] = 0; continue; }
       if (bldAt[i]) kill.add(bldAt[i]);
+      poleOn[i] = 0; if (towerAt[i] >= 0) removeTower(towerAt[i]);
       tile[i] = 0; oneway[i] = 0; walkway[i] = 0; tree[i] = 0;
       trackOn[i] = 0; trackWide[i] = 0; gateOff[i] = 0; overpass[i] = 0; lights.delete(i); gates.delete(i);
       if (platform[i]) { platform[i] = 0; water[i] = 1; }
@@ -159,10 +210,16 @@ function commitRect(tool, sx, sy, ex, ey) {
     for (const id of kill) { const b = B(id); if (b) removeBuilding(b); }
     if (typeof clearRuinsRect === 'function') clearRuinsRect(Math.min(sx, ex), Math.min(sy, ey), Math.max(sx, ex), Math.max(sy, ey));
   } else if (tool === 'plaza') {
+    let bill = 0; for (const i of tiles) if (!bldAt[i] && !isRoad(i) && !water[i] && tile[i] !== 4) bill++;
+    if (bill && !spendCoins(bill * TOOL_PRICE.plaza.unit)) { toast('Not enough coins for that plaza.'); return; }
     for (const i of tiles) if (!bldAt[i] && !isRoad(i) && !water[i]) { tile[i] = 4; tree[i] = 0; }
   } else if (tool === 'water') {
+    let bill = 0; for (const i of tiles) if (!bldAt[i] && tile[i] !== 4 && !water[i]) bill++;
+    if (bill && !spendCoins(bill * TOOL_PRICE.water.unit)) { toast('Not enough coins to flood that land.'); return; }
     for (const i of tiles) if (!bldAt[i] && tile[i] !== 4) { water[i] = 1; tree[i] = 0; platform[i] = 0; }
   }  else if (tool === 'land') {
+    let bill = 0; for (const i of tiles) if ((!bldAt[i] || !BT[B(bldAt[i]).type].water) && !platform[i] && water[i]) bill++;
+    if (bill && !spendCoins(bill * TOOL_PRICE.land.unit)) { toast('Not enough coins to fill that water.'); return; }
     for (const i of tiles) if ((!bldAt[i] || !BT[B(bldAt[i]).type].water) && !platform[i]) water[i] = 0;
   } else if (tool === 'district') {
     let d = districts.get(activeDistrict);
@@ -200,13 +257,19 @@ function tryBuild(t) {
       tiles.push(y * MW + x);
     }
     const cost = platformCost(type);
+    const fee = buildPrice(type);
+    if (!canAfford(fee)) { if (!drag) toast(`Not enough coins: ${fee} needed for ${d.name}.`); return false; }
     if (!spendMaterials(cost)) { if (!drag) toast(`Needs ${materialNeed(cost)} in the city material pool.`); return false; }
+    spendCoins(fee);
     for (const i of tiles) { platform[i] = d.platform; water[i] = 0; tree[i] = 0; }
 
     markTiles(tiles); mapChanged(); return true;
   }
   const why = whyNot(type, a.x, a.y);
   if (why) { if (!drag) { const warning = d.cat === 'com' || d.efficiencyBase || type === 'oilRig' || type === 'gasWell' || type === 'quarry' || type === 'mine'; toast((warning ? '⚠️ ' : '') + why, warning ? 'warning' : 'info'); } return false; }
+  const fee = buildPrice(type);
+  if (!canAfford(fee)) { if (!drag) toast(`Not enough coins: ${fee} needed for ${d.name}.`); return false; }
+  spendCoins(fee);
   const b = placeBuilding(type, a.x, a.y);
   markDirty(a.x, a.y, a.x + d.w - 1, a.y + d.h - 1);
   if (type === 'metro' && typeof connectMetroStation === 'function') connectMetroStation(b);
@@ -227,6 +290,7 @@ function clickOverpass(t) {
   if (!inb(t.x, t.y)) return;
   const i = t.y * MW + t.x;
   if (!isRoad(i) || deg[i] !== 4) { toast('Overpasses go on 4-way crossings. Draw one road across another first.'); return; }
+  if (!overpass[i] && !spendCoins(TOOL_PRICE.overpass.flat)) { toast(`An overpass costs ${TOOL_PRICE.overpass.flat} coins.`); return; }
   overpass[i] = overpass[i] ? 0 : 1; lights.delete(i); markTiles([i]); mapChanged();
 }
 function clickLight(t) {
@@ -234,13 +298,15 @@ function clickLight(t) {
   const i = t.y * MW + t.x;
   if (overpass[i]) { toast('Overpasses don\'t need lights. Traffic never crosses there.'); return; }
   if (!isRoad(i) || deg[i] < 3) { toast('Traffic lights go on 3- or 4-way intersections.'); return; }
-  if (lights.has(i)) lights.delete(i); else lights.set(i, {ns: 8, ew: 8, off: Math.random() * 10});
+  if (lights.has(i)) lights.delete(i);
+  else { if (!spendCoins(TOOL_PRICE.light.flat)) { toast(`A traffic light costs ${TOOL_PRICE.light.flat} coins.`); return; } lights.set(i, {ns: 8, ew: 8, off: Math.random() * 10}); }
   mapChanged();
 }
 function clickSignal(t) {
   if (!inb(t.x, t.y)) return;
   const i = t.y * MW + t.x;
   if (!trackOn[i]) { toast('Signals sit on freight track. Draw track first.'); return; }
+  if (!sigNode[i] && !spendCoins(TOOL_PRICE.signal.flat)) { toast(`A rail signal costs ${TOOL_PRICE.signal.flat} coins.`); return; }
   sigNode[i] = sigNode[i] ? 0 : 1;
   markTiles([i]); mapChanged();
 }
@@ -249,6 +315,7 @@ function clickGate(t) {
   const i = t.y * MW + t.x;
   if (!crossingTile(i)) { toast('Crossing gates go where a straight run of track crosses a street.'); return; }
   if (gates.has(i)) { gates.delete(i); gateOff[i] = 1; mapChanged(); return; }
+  if (!spendCoins(TOOL_PRICE.gate.flat)) { toast(`A crossing gate costs ${TOOL_PRICE.gate.flat} coins.`); return; }
   gateOff[i] = 0; gates.add(i); mapChanged();
 }
 // Shift-click inspects a tile by cycling it through the states it can take:
@@ -313,7 +380,31 @@ function clickFreightLine(t, e) {
   lineDraft.push(yard.id);
   toast(`${lineDraft.length} stops. Click the first yard again to finish.`);
 }
+function clickPole(t) {
+  if (!inb(t.x, t.y)) return;
+  const i = t.y * MW + t.x;
+  if (poleOn[i]) { poleOn[i] = 0; markTiles([i]); mapChanged(); return; }
+  if (!canPoleAt(i)) { toast('Poles fit on open ground, streets and sidewalks, but not water or buildings.'); return; }
+  if (!spendCoins(TOOL_PRICE.pole.flat)) { toast(`A power pole costs ${TOOL_PRICE.pole.flat} coins.`); return; }
+  poleOn[i] = 1; markTiles([i]); mapChanged();
+}
+function clickTower(t) {
+  if (!inb(t.x, t.y)) return;
+  const i = t.y * MW + t.x;
+  if (towerAt[i] >= 0) {
+    removeTower(towerAt[i]);
+    markDirty(t.x - 2, t.y - 2, t.x + 2, t.y + 2);
+    mapChanged(); return;
+  }
+  if (!towerFits(t.x, t.y)) { toast('A heavy-duty pole needs a clear 3×3 patch of open ground.'); return; }
+  if (!spendCoins(TOOL_PRICE.tower.flat)) { toast(`A heavy-duty pole costs ${TOOL_PRICE.tower.flat} coins.`); return; }
+  addTower(i);
+  markDirty(t.x - 2, t.y - 2, t.x + 2, t.y + 2);
+  mapChanged();
+}
 function clickTool(tool, t, e) {
+  if (tool === 'pole') return clickPole(t);
+  if (tool === 'tower') return clickTower(t);
   if (tool === 'overpass') return clickOverpass(t);
   if (tool === 'signal') return clickSignal(t);
   if (tool === 'gate') return clickGate(t);
@@ -348,6 +439,9 @@ function stopPaste() { pasteMode = false; updateSelBar(); }
 const pasteOrigin = t => ({x: t.x - (clip.w >> 1), y: t.y - (clip.h >> 1)});
 function pasteAt(t) {
   const o = pasteOrigin(t); let skipped = 0;
+  let bill = 0;
+  for (const [type, dx, dy] of clip.b) { const x = o.x + dx, y = o.y + dy; if (inb(x, y) && canPlaceLoose(type, x, y)) bill += buildPrice(type); }
+  if (bill && !spendCoins(bill)) { toast(`Not enough coins to paste this area (${bill}).`); return; }
   for (const [dx, dy, tt, ow, sw, ov, tr] of clip.tiles) {
     const x = o.x + dx, y = o.y + dy; if (!inb(x, y)) continue; const i = y * MW + x;
     if (bldAt[i]) { if (tt) skipped++; continue; }
@@ -403,7 +497,7 @@ function drawPreview(f) {
   }
   if (drag && tool.kind === 'select' && !drag.paint) { const x0 = Math.min(drag.sx, drag.ex), y0 = Math.min(drag.sy, drag.ey), x1 = Math.max(drag.sx, drag.ex), y1 = Math.max(drag.sy, drag.ey); f.fillStyle = 'rgba(111,179,255,.22)'; f.fillRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T); outline(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T, '#6fb3ff'); return; }
   if (drag && tool.kind === 'line') {
-    const {tiles} = lineTiles(drag.sx, drag.sy, drag.ex, drag.ey), col = curTool === 'rail' ? 'rgba(69,201,141,.55)' : curTool === 'track' ? 'rgba(170,140,100,.6)' : curTool === 'track2' ? 'rgba(170,140,100,.6)' : curTool === 'highway' ? 'rgba(120,130,150,.6)' : curTool === 'path' ? 'rgba(230,210,160,.6)' : curTool === 'country' ? 'rgba(170,150,110,.6)' : curTool === 'sidewalk' ? 'rgba(220,225,235,.55)' : 'rgba(200,210,230,.55)';
+    const {tiles} = lineTiles(drag.sx, drag.sy, drag.ex, drag.ey), col = curTool === 'rail' ? 'rgba(69,201,141,.55)' : curTool === 'cable' ? 'rgba(255,215,94,.6)' : curTool === 'track' ? 'rgba(170,140,100,.6)' : curTool === 'track2' ? 'rgba(170,140,100,.6)' : curTool === 'highway' ? 'rgba(120,130,150,.6)' : curTool === 'path' ? 'rgba(230,210,160,.6)' : curTool === 'country' ? 'rgba(170,150,110,.6)' : curTool === 'sidewalk' ? 'rgba(220,225,235,.55)' : 'rgba(200,210,230,.55)';
     if (curTool === 'track2') {
       const axis = Math.abs(drag.ex - drag.sx) >= Math.abs(drag.ey - drag.sy) ? 1 : 2;
       for (const i of tiles) {
@@ -421,6 +515,23 @@ function drawPreview(f) {
     f.fillStyle = col; f.fillRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T); outline(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T, curTool === 'bulldoze' ? '#ff5050' : '#ffffff'); return;
   }
   if (!inb(hoverT.x, hoverT.y)) return;
+  if (curTool === 'tower') {
+    const exists = towerAt[hoverT.y * MW + hoverT.x] >= 0;
+    const ok = exists || towerFits(hoverT.x, hoverT.y);
+    for (let y = hoverT.y - 1; y <= hoverT.y + 1; y++) for (let x = hoverT.x - 1; x <= hoverT.x + 1; x++) {
+      f.fillStyle = ok ? 'rgba(255,215,94,.14)' : 'rgba(255,60,60,.28)';
+      f.fillRect(x * T, y * T, T, T);
+    }
+    outline((hoverT.x - 1) * T, (hoverT.y - 1) * T, 3 * T, 3 * T, ok ? '#ffd75e' : '#ff5050');
+    return;
+  }
+  if (curTool === 'pole') {
+    const i = hoverT.y * MW + hoverT.x, ok = poleOn[i] || canPoleAt(i);
+    f.fillStyle = ok ? 'rgba(255,215,94,.18)' : 'rgba(255,60,60,.3)';
+    f.fillRect(hoverT.x * T, hoverT.y * T, T, T);
+    outline(hoverT.x * T, hoverT.y * T, T, T, ok ? '#ffd75e' : '#ff5050');
+    return;
+  }
   if (tool.kind === 'build') {
     const type = curTool.slice(2), d = BT[type], a = anchorFor(type, hoverT), platformTiles = [];
     if (d.platform) for (let y = a.y; y < a.y + d.h; y++) for (let x = a.x; x < a.x + d.w; x++) platformTiles.push(inb(x, y) && water[y * MW + x] && !tile[y * MW + x] && !bldAt[y * MW + x] && !platform[y * MW + x]);
@@ -437,15 +548,76 @@ function drawPreview(f) {
   if (selection && selection.kind !== 'bld') { const i = selection.i; outline((i % MW) * T, (i / MW | 0) * T, T, T, '#ffd75e'); }
 }
 
+// ---- Fullscreen cursor lock --------------------------------------------
+// In fullscreen the mouse is locked to the canvas: the real pointer cannot hit
+// the window edge, so edge-panning and stray clicks outside the game stop. A
+// small pixel arrow is drawn at the virtual pointer instead.
+let cursorLocked = false;
+const vCursor = {x: innerWidth / 2, y: innerHeight / 2};
+const pxCursorEl = document.getElementById('pxCursor');
+const pointerX = e => cursorLocked ? vCursor.x : e.clientX;
+const pointerY = e => cursorLocked ? vCursor.y : e.clientY;
+function setVCursor(x, y) {
+  vCursor.x = clamp(x, 0, innerWidth - 1); vCursor.y = clamp(y, 0, innerHeight - 1);
+  if (pxCursorEl) pxCursorEl.style.transform = `translate(${vCursor.x}px, ${vCursor.y}px)`;
+}
+function drawPxCursor() {
+  if (!pxCursorEl) return;
+  const c = pxCursorEl.getContext('2d');
+  c.clearRect(0, 0, 13, 13);
+  c.imageSmoothingEnabled = false;
+  const pts = [[1, 1], [1, 10], [3, 8], [5, 12], [7, 11], [5, 7], [9, 7]];
+  c.beginPath();
+  pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+  c.closePath();
+  c.fillStyle = '#f4f6ff'; c.fill();
+  c.lineWidth = 1; c.strokeStyle = '#0a0d18'; c.stroke();
+}
+drawPxCursor();
+function toggleFullscreen() {
+  if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+  else if (cv.requestFullscreen) cv.requestFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => {
+  // Try to lock as soon as the window goes fullscreen; pressing Esc releases it.
+  if (document.fullscreenElement) lockPointer();
+  else if (document.pointerLockElement) document.exitPointerLock();
+});
+function lockPointer() {
+  if (!cv.requestPointerLock) return;
+  try {
+    const p = cv.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* the browser refused; the page stays usable without a lock */ }
+}
+document.addEventListener('pointerlockchange', () => {
+  cursorLocked = document.pointerLockElement === cv;
+  document.body.classList.toggle('pointer-locked', cursorLocked);
+  if (pxCursorEl) pxCursorEl.classList.toggle('hidden', !cursorLocked);
+  if (cursorLocked) setVCursor(innerWidth / 2, innerHeight / 2);
+});
+document.addEventListener('pointerlockerror', () => {
+  cursorLocked = false;
+  document.body.classList.remove('pointer-locked');
+  if (pxCursorEl) pxCursorEl.classList.add('hidden');
+});
+const fsBtnEl = document.getElementById('settingsFullscreen');
+if (fsBtnEl) fsBtnEl.onclick = toggleFullscreen;
+
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
-  cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
-  if (fireMapView) { if (e.button === 0) { const marker = fireMapHit(e.clientX, e.clientY); if (marker) { closeFireMap(); showSite(marker.x, marker.y); } } return; }
-  if (regionView) { if (e.button === 0) { const m = regionHit(e.clientX, e.clientY); if (m >= 0) { closeRegion(); fitDistrict(m); } } return; }
+  // A click on the map in fullscreen acquires the lock if the browser did not
+  // grant it automatically after the fullscreen transition.
+  if (document.fullscreenElement && !cursorLocked) { lockPointer(); return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or already captured */ }
+  const sx = pointerX(e), sy = pointerY(e);
+  mouse.x = sx; mouse.y = sy; mouse.in = true;
+  if (fireMapView) { if (e.button === 0) { const marker = fireMapHit(sx, sy); if (marker) { closeFireMap(); showSite(marker.x, marker.y); } } return; }
+  if (regionView) { if (e.button === 0) { const m = regionHit(sx, sy); if (m >= 0) { closeRegion(); fitDistrict(m); } } return; }
   if (e.button === 2 && drag) { drag = null; return; } if (e.button === 2 && pasteMode) { stopPaste(); return; }
-  if (e.button === 1 || e.button === 2 || spaceDown) { pan = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y}; cv.style.cursor = 'grabbing'; return; }
+  if (e.button === 1 || e.button === 2 || spaceDown) { pan = {x: sx, y: sy, cx: cam.x, cy: cam.y}; cv.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
-  const t = screenToTile(e.clientX, e.clientY), tool = TOOLS[curTool];
+  const t = screenToTile(sx, sy), tool = TOOLS[curTool];
   // Shift-click is the state debugger: it never pans or builds.
   if (e.shiftKey) { cycleTile(t); return; }
   if (tool.kind === 'select') { if (pasteMode) pasteAt(t); else if (inb(t.x, t.y)) drag = {sx: t.x, sy: t.y, ex: t.x, ey: t.y}; }
@@ -456,11 +628,17 @@ cv.addEventListener('pointerdown', e => {
   else if (tool.kind === 'inspect') inspectAt(t);
 });
 cv.addEventListener('pointermove', e => {
-  mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
-  if (fireMapView) { fireMapHover = fireMapHit(e.clientX, e.clientY) ? 1 : -1; cv.style.cursor = fireMapHover >= 0 ? 'pointer' : 'default'; return; }
-  if (regionView) { regionHover = regionHit(e.clientX, e.clientY); cv.style.cursor = regionHover >= 0 ? 'pointer' : 'default'; return; }
-  if (pan) { cam.x = pan.cx - (e.clientX - pan.x) / cam.z; cam.y = pan.cy - (e.clientY - pan.y) / cam.z; clampCam(); return; }
-  const t = screenToTile(e.clientX, e.clientY), moved = t.x !== hoverT.x || t.y !== hoverT.y; hoverT = t;
+  if (cursorLocked) setVCursor(vCursor.x + (e.movementX || 0), vCursor.y + (e.movementY || 0));
+  const sx = pointerX(e), sy = pointerY(e);
+  mouse.x = sx; mouse.y = sy; mouse.in = true;
+  if (fireMapView) { fireMapHover = fireMapHit(sx, sy) ? 1 : -1; cv.style.cursor = fireMapHover >= 0 ? 'pointer' : 'default'; return; }
+  if (regionView) { regionHover = regionHit(sx, sy); cv.style.cursor = regionHover >= 0 ? 'pointer' : 'default'; return; }
+  if (pan) {
+    if (cursorLocked) { cam.x -= (e.movementX || 0) / cam.z; cam.y -= (e.movementY || 0) / cam.z; }
+    else { cam.x = pan.cx - (sx - pan.x) / cam.z; cam.y = pan.cy - (sy - pan.y) / cam.z; }
+    clampCam(); return;
+  }
+  const t = screenToTile(sx, sy), moved = t.x !== hoverT.x || t.y !== hoverT.y; hoverT = t;
   if (drag) { if (drag.paint && moved) { if (TOOLS[curTool].kind === 'build') tryBuild(t); else brushTree(t); } else if (!drag.paint) { drag.ex = t.x; drag.ey = t.y; } }
 });
 cv.addEventListener('pointerup', () => {
@@ -473,7 +651,7 @@ cv.addEventListener('pointerup', () => {
   }
   drag = null;
 });
-cv.addEventListener('pointerleave', () => { mouse.in = false; hoverEl.classList.add('hidden'); });
+cv.addEventListener('pointerleave', () => { if (cursorLocked) return; mouse.in = false; hoverEl.classList.add('hidden'); });
 function zoomStep(dir, sx = innerWidth / 2, sy = innerHeight / 2) {
   if (fireMapView) return;
   if (regionView) { if (dir > 0) closeRegion(); return; }
@@ -486,7 +664,7 @@ function centerOn(i, z) { if (z) cam.z = z; cam.x = (i % MW) * T + 4 - innerWidt
 function fitRegion() { let z = ZOOMS[0]; for (const zz of ZOOMS) if (MW * T * zz <= innerWidth - 20 && MH * T * zz <= innerHeight - 120) z = zz; centerOn(Math.floor(MH / 2) * MW + Math.floor(MW / 2), z); }
 function fitDistrict(m) { let z = ZOOMS[0]; for (const zz of ZOOMS) if (DW * T * zz <= innerWidth - 20 && DH * T * zz <= innerHeight - 120) z = zz; const cx = (m % RW) * DW + DW / 2, cy = (m / RW | 0) * DH + DH / 2; centerOn(Math.floor(cy) * MW + Math.floor(cx), z); }
 const camDistrict = () => districtOf((cam.x + innerWidth / 2 / cam.z) / T, (cam.y + innerHeight / 2 / cam.z) / T);
-cv.addEventListener('wheel', e => { e.preventDefault(); zoomStep(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY); }, {passive: false});
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomStep(e.deltaY < 0 ? 1 : -1, cursorLocked ? vCursor.x : e.clientX, cursorLocked ? vCursor.y : e.clientY); }, {passive: false});
 
 const keys = new Set();
 addEventListener('keydown', e => {
@@ -504,7 +682,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === ' ') spaceDown = false; keys.delete(k); });
 addEventListener('blur', () => keys.clear());
 function panEdge(dt) {
-  if (fireMapView) return;
+  if (fireMapView || cursorLocked) return;
   if (regionView || !mouse.in || pan) return;
   let dx = 0, dy = 0; if (mouse.x <= 0) dx = -1; else if (mouse.x >= innerWidth - 1) dx = 1; if (mouse.y <= 0) dy = -1; else if (mouse.y >= innerHeight - 1) dy = 1; if (!dx && !dy) return;
   const move = 520 * dt / cam.z; cam.x += dx * move; cam.y += dy * move; clampCam();

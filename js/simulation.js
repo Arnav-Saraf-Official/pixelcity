@@ -479,7 +479,7 @@ function nearestPick(list, from, ok, k = 4, pw = 2) {
   for (let i = 0; i < best.length; i++) { r -= w[i]; if (r <= 0) return best[i][1]; }
   return best[0][1];
 }
-const openJob = b => b.workers < BT[b.type].jobs;
+const openJob = b => operates(b) && b.workers < BT[b.type].jobs;
 function setJob(a, b) {
   const old = B(a.job); if (old) old.workers--;
   a.job = b ? b.id : 0;
@@ -545,7 +545,7 @@ const nearType = (b, type, r) => {
 // ---------------------------------------------------------------------
 const cityMood = {job: 0.7, transport: 0.7, housing: 0.7, health: 0.75, safety: 0.8,
   leisure: 0.65, taxes: 0.7, weather: 0.8, local: 0.7, stress: 0.15, sick: 0, overall: 0.7, repro: 0.55};
-function jobsWanted() { let n = 0; for (const b of buildings.values()) n += BT[b.type].jobs; return n; }
+function jobsWanted() { let n = 0; for (const b of buildings.values()) if (operates(b)) n += BT[b.type].jobs; return n; }
 function hospitalCount() { let n = 0; for (const b of buildings.values()) if (b.type === 'hospital') n++; return n; }
 const weatherMood = wx => ({sunny: 1, cloudy: 0.88, rain: 0.68, storm: 0.42, snow: 0.55}[wx] ?? 0.8);
 function updateMoods() {
@@ -659,12 +659,28 @@ function birthFactor() {
   const cover = Math.min(1, hospitalCount() * 260 / pop);
   return clamp(0.15 + 0.85 * cityMood.repro * (0.4 + 0.6 * cover), 0, 1.4);
 }
+// Tax collected so far this hour. Survival spends it; sandbox only reports it.
+function projectedHourlyTax() {
+  let employed = 0; for (const a of agents) if (a.job) employed++;
+  return agents.length * ((worldSettings.taxSales || 0) / 100) * 20 / 24 +
+    employed * ((worldSettings.taxIncome || 0) / 100) * 40 / 24;
+}
+function collectTaxes() {
+  if (!survivalMode()) return;
+  const day = Math.floor(gameMin / 1440);
+  if (finance.day !== day) { finance.day = day; finance.taxToday = 0; }
+  const amount = projectedHourlyTax();
+  if (!(amount > 0)) return;
+  finance.coins += amount; finance.earned += amount;
+  finance.taxCollected += amount; finance.taxToday += amount;
+}
 function hourTick() {
   // Production is accounted for by producer stock and item-specific storage;
   // it changes numbers, not art, so no tiles need redrawing here.
   updateMoods();
   if (typeof sicknessHour === 'function') sicknessHour();
   if (typeof logisticsHour === 'function') logisticsHour();
+  collectTaxes();
 }
 function minuteTick() {
   const h = (gameMin / 60) % 24, day = Math.floor(gameMin / 1440);

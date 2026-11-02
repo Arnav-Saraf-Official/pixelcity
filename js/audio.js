@@ -121,6 +121,9 @@ musicChipEl.onclick = musicToggle;
 // Live effects
 // ---------------------------------------------------------------------
 const SFX_KEY = SAVE_KEY + '.fx';
+// Ten engine pitches. Every car voice is tuned to the pitch of the car it is
+// following, so a street sounds like separate engines rather than one hum.
+const CAR_HZ = [62, 71, 81, 92, 104, 117, 131, 146, 162, 179];
 const SFX = {
   ctx: null,
   master: null,
@@ -147,12 +150,13 @@ function sfxRender() {
   sfxChipEl.classList.toggle('on', SFX.on);
   sfxChipEl.title = SFX.on ? 'City sounds on: weather, vehicles and aircraft' : 'City sounds off';
 }
-sfxChipEl.onclick = () => {
+function sfxToggle() {
   SFX.on = !SFX.on;
   if (SFX.master) SFX.master.gain.setTargetAtTime(SFX.on ? 0.9 : 0, SFX.ctx.currentTime, 0.08);
   sfxRender();
   sfxSave();
-};
+}
+sfxChipEl.onclick = sfxToggle;
 
 // Pink-ish noise: a little darker than white noise, which is what wind, rain and
 // engines actually sound like. One buffer is shared by every looping source.
@@ -212,7 +216,12 @@ function noiseBand(ctx, buf, type, freq, q, out, level = 1) {
 function buildSfx(ctx) {
   const master = ctx.createGain();
   master.gain.value = SFX.on ? 0.9 : 0;
-  master.connect(ctx.destination);
+  // Ten cars can each contribute an engine voice, so a jam is a lot of summed
+  // signal. A gentle limiter keeps that from clipping the whole city mix.
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -14; limiter.knee.value = 12; limiter.ratio.value = 4;
+  limiter.attack.value = 0.004; limiter.release.value = 0.15;
+  master.connect(limiter); limiter.connect(ctx.destination);
   SFX.master = master;
   // Two groups under the master, so the sliders scale whole families at once.
   const vehicles = ctx.createGain(), weather = ctx.createGain();
@@ -248,11 +257,19 @@ function buildSfx(ctx) {
     }
     return bus;
   };
-  // Cars: a running note over the body makes them stand out from the general hum.
-  V.car = engine(68, 330, 700, 0.22, 0);
-  const carNote = ctx.createOscillator(); carNote.type = 'triangle'; carNote.frequency.value = 186;
-  const carNoteG = ctx.createGain(); carNoteG.gain.value = 0.11;
-  carNote.connect(carNoteG); carNoteG.connect(V.car.gain); carNote.start();
+  // Cars: ten short engine voices, one per pitch. The mix assigns the nearest
+  // cars on screen to these voices, so each car is heard on its own and the
+  // pool changes as traffic moves rather than smearing into a crowd.
+  V.cars = [];
+  for (let k = 0; k < CAR_HZ.length; k++) {
+    const bus = mkBus(ctx, vehicles);
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = CAR_HZ[k];
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 330 + k * 26; lp.Q.value = 1.0;
+    const og = ctx.createGain(); og.gain.value = 0.26;
+    osc.connect(lp); lp.connect(og); og.connect(bus.gain); osc.start();
+    noiseBand(ctx, noise, 'bandpass', 620 + k * 34, 1.0, bus.gain, 0.16);
+    V.cars.push({...bus, osc, base: CAR_HZ[k]});
+  }
   // Buses and trucks: lower and lumpier, the way a diesel idles.
   V.heavy = engine(42, 210, 300, 0.34, 2.6);
   // Rail: only a quiet wheel rumble underneath, so the joint clacks below are
@@ -278,10 +295,10 @@ function buildSfx(ctx) {
   SFX.planeWhine = whine;
 }
 
-function setBus(v, level, pan) {
+function setBus(v, level, pan, tau = 0.14) {
   const t = SFX.ctx.currentTime;
-  v.gain.gain.setTargetAtTime(level, t, 0.14);
-  if (v.pan) v.pan.pan.setTargetAtTime(clamp(pan, -1, 1), t, 0.2);
+  v.gain.gain.setTargetAtTime(level, t, tau);
+  if (v.pan) v.pan.pan.setTargetAtTime(clamp(pan, -1, 1), t, Math.min(0.2, tau * 1.4));
 }
 
 // A car horn: two detuned brassy tones with a slight pitch droop, run through a
@@ -456,6 +473,7 @@ function strikeFire(tx, ty) {
 }
 function stormAudioStep(now) {
   if (!gameActive) return;
+  if (dev.pauseSounds && typeof tps !== 'undefined' && tps <= 0) return;
   for (let k = stormBolts.length - 1; k >= 0; k--) if (now > stormBolts[k].at + 400) stormBolts.splice(k, 1);
   if (!weatherCells.length) return;
   const p = cameraTile();
@@ -502,7 +520,11 @@ function audioStart() {
 // running yet, so the start screen is not scored with traffic from a paused city.
 function sfxSilence() {
   if (!SFX.ctx) return;
-  for (const k in SFX.voices) setBus(SFX.voices[k], 0, 0);
+  for (const k in SFX.voices) {
+    const v = SFX.voices[k];
+    if (Array.isArray(v)) for (const s of v) setBus(s, 0, 0, 0.06);
+    else setBus(v, 0, 0);
+  }
 }
 
 // The audible neighbourhood is tied to what is on screen: a wider view hears
@@ -520,6 +542,9 @@ function audioFrame(dt) {
   SFX.acc = 0;
   const V = SFX.voices;
   if (!gameActive) { sfxSilence(); return; }
+  // A paused city is silent when the setting asks for it. Weather and one-shots
+  // are included, so pausing doesn't leave rain playing over a frozen map.
+  if (dev.pauseSounds && typeof tps !== 'undefined' && tps <= 0) { sfxSilence(); return; }
   const ctx = SFX.ctx;
   const z = cam.z;
   const halfW = Math.max(1, innerWidth / 2 / z), halfH = Math.max(1, innerHeight / 2 / z);
@@ -557,20 +582,34 @@ function audioFrame(dt) {
 
   if (z >= 1.5) {
     let n = 0;
+    const top = [];
     for (const c of cars) {
       if (c.dead) continue;
       const s = near(c.x, c.y);
       if (!s) continue;
       if (c.bus || c.truck) { if (z >= 2.4) { heavyW += s.w * (c.bus ? 1.6 : 1.3); heavyP += s.p * s.w; } }
-      else { carW += s.w; carP += s.p * s.w; }
+      else {
+        carW += s.w; carP += s.p * s.w;
+        // Keep the ten loudest cars in view; each gets its own engine voice.
+        if (top.length < V.cars.length) { top.push({c, w: s.w, p: s.p}); top.sort((a, b) => b.w - a.w); }
+        else if (s.w > top[top.length - 1].w) { top[top.length - 1] = {c, w: s.w, p: s.p}; top.sort((a, b) => b.w - a.w); }
+      }
       if (++n > 1400) break;
     }
-    // Exponential loudness: one nearby car is clearly audible and a traffic jam
-    // does not simply hit the ceiling in a straight line.
-    setBus(V.car, 0.80 * (1 - Math.exp(-carW * 1.1)) * fx.car, carW ? carP / carW * 0.75 : 0);
     setBus(V.heavy, 0.70 * (1 - Math.exp(-heavyW * 1.2)) * fx.heavy, heavyW ? heavyP / heavyW * 0.75 : 0);
+    for (let k = 0; k < V.cars.length; k++) {
+      const v = V.cars[k], hit = top[k];
+      if (!hit) { setBus(v, 0, 0, 0.05); continue; }
+      const id = (hit.c.id >>> 0);
+      // Ten engine pitches, one per car, drifting slowly on a Perlin field so a
+      // car never sits on a fixed note but never warbles either.
+      const drift = 0.88 + 0.24 * vnoise(now / 5200 + k * 2.7, (id % 13) * 1.7, 0x2f8a);
+      v.osc.frequency.setTargetAtTime(CAR_HZ[id % CAR_HZ.length] * drift, ctx.currentTime, 0.45);
+      setBus(v, 0.12 * Math.min(1, hit.w * 3) * fx.car, hit.w ? hit.p * 0.8 : 0, 0.05);
+    }
   } else {
-    setBus(V.car, 0, 0); setBus(V.heavy, 0, 0);
+    for (const v of V.cars) setBus(v, 0, 0, 0.05);
+    setBus(V.heavy, 0, 0);
   }
 
   if (z >= 1.9) {
@@ -647,6 +686,7 @@ function applyMixUI() {
 }
 function openSoundDlg() {
   applyMixUI();
+  applyDevUI();
   const dlg = document.getElementById('soundDlg');
   if (dlg) dlg.classList.remove('hidden');
 }
@@ -677,40 +717,82 @@ if (soundCloseEl) soundCloseEl.onclick = () => document.getElementById('soundDlg
 // Developer mode: per-effect sound trims plus simulation tick tools
 // ---------------------------------------------------------------------
 const DEV_KEY = SAVE_KEY + '.dev';
-const dev = {on: false};
+const dev = {on: false, pauseSounds: true};
 function devLoad() {
   try {
     const s = JSON.parse(localStorage.getItem(DEV_KEY));
-    if (s && typeof s === 'object') dev.on = s.on === true;
+    if (s && typeof s === 'object') {
+      dev.on = s.on === true;
+      dev.pauseSounds = s.pauseSounds !== false;
+    }
   } catch (e) { /* defaults */ }
 }
 function devSave() {
-  try { localStorage.setItem(DEV_KEY, JSON.stringify({on: dev.on})); } catch (e) { /* private mode */ }
+  try { localStorage.setItem(DEV_KEY, JSON.stringify({on: dev.on, pauseSounds: dev.pauseSounds})); } catch (e) { /* private mode */ }
 }
 function devSyncTps() {
   const el = document.getElementById('devTps');
   if (el && document.activeElement !== el && +el.value !== tps) el.value = tps;
 }
 function applyDevUI() {
-  const chk = document.getElementById('soundDev');
+  const chk = document.getElementById('settingsDev');
+  const pause = document.getElementById('settingsPauseSounds');
   const levels = document.getElementById('fxLevels');
   if (chk) chk.checked = dev.on;
+  if (pause) pause.checked = dev.pauseSounds;
   if (levels) levels.classList.toggle('hidden', !dev.on);
+  // The Settings dialog owns the sound switches; the HUD chips are shortcuts to
+  // the same state, so both are brought in line whenever the dialog opens.
+  const musicChk = document.getElementById('settingsMusic'), sfxChk = document.getElementById('settingsSfx');
+  if (musicChk) musicChk.checked = music.enabled;
+  if (sfxChk) sfxChk.checked = SFX.on;
+  if (typeof syncViewSettingsUI === 'function') syncViewSettingsUI();
+}
+function openSettingsDlg() {
+  applyDevUI();
+  if (typeof syncPowerSetting === 'function') syncPowerSetting();
+  const dlg = document.getElementById('settingsDlg');
+  if (dlg) dlg.classList.remove('hidden');
 }
 // Called every frame by main.js: the tools only exist while a game is running.
 function devFrame() {
-  const panel = document.getElementById('devPanel');
-  if (!panel) return;
+  const tools = document.getElementById('devTools');
+  if (!tools) return;
   const show = dev.on && gameActive && !document.body.classList.contains('menu-screen');
-  panel.classList.toggle('hidden', !show);
+  tools.classList.toggle('hidden', !show);
   if (show) devSyncTps();
 }
-const soundDevEl = document.getElementById('soundDev');
-if (soundDevEl) soundDevEl.onchange = () => {
-  dev.on = soundDevEl.checked;
+const settingsDevEl = document.getElementById('settingsDev');
+if (settingsDevEl) settingsDevEl.onchange = () => {
+  dev.on = settingsDevEl.checked;
   devSave();
   applyDevUI();
 };
+const settingsPauseEl = document.getElementById('settingsPauseSounds');
+if (settingsPauseEl) settingsPauseEl.onchange = () => {
+  dev.pauseSounds = settingsPauseEl.checked;
+  devSave();
+};
+const settingsMusicEl = document.getElementById('settingsMusic');
+if (settingsMusicEl) settingsMusicEl.onchange = () => {
+  if (music.enabled !== settingsMusicEl.checked) musicToggle();
+};
+const settingsSfxEl = document.getElementById('settingsSfx');
+if (settingsSfxEl) settingsSfxEl.onchange = () => {
+  if (SFX.on !== settingsSfxEl.checked) sfxToggle();
+};
+// The volume mix keeps its own dialog; Settings opens it rather than repeating
+// every slider.
+const settingsSoundEl = document.getElementById('settingsSound');
+if (settingsSoundEl) settingsSoundEl.onclick = () => {
+  const dlg = document.getElementById('settingsDlg');
+  if (dlg) dlg.classList.add('hidden');
+  openSoundDlg();
+};
+const settingsCloseEl = document.getElementById('settingsClose');
+if (settingsCloseEl) settingsCloseEl.onclick = () => document.getElementById('settingsDlg').classList.add('hidden');
+const startSettingsEl = document.getElementById('startSettings');
+if (startSettingsEl) startSettingsEl.onclick = openSettingsDlg;
 const devTickEl = document.getElementById('devTick');
 if (devTickEl) devTickEl.onclick = () => {
   if (!gameActive) return;

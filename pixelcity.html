@@ -7,17 +7,17 @@
 <div id="top" class="panel">
   <div class="brand">PIXEL<span>CITY</span></div>
   <div class="chip"><canvas id="sun" width="9" height="9"></canvas><span id="clockT">06:00</span><b id="dayT">Day 1</b></div>
-  <button id="mapChip" class="chip" title="Region view: every district"><b>Region</b><span id="mapName">Mainland</span></button>
-  <button id="fireMapBtn" class="chip hidden" title="Show the locations of all active fires"><b>Fires</b><span id="fireCount">0</span></button>
+  <button id="mapChip" class="chip hud-extra" title="Region view: every district"><b>Region</b><span id="mapName">Mainland</span></button>
+  <button id="fireMapBtn" class="chip hidden hud-extra" title="Show the locations of all active fires"><b>Fires</b><span id="fireCount">0</span></button>
   <div class="seg" id="speeds">
     <button data-s="0" title="Pause (P)">❚❚</button>
     <button data-s="1" class="on" title="Normal (1): 20 ticks/s">▶</button>
     <button data-s="2" title="Fast (2): 480 ticks/s">▶▶</button>
     <button data-s="3" title="Very fast (3): 720 ticks/s">▶▶▶</button>
   </div>
-  <button id="musicChip" class="chip" title="Background music: Eric Skiff's Resistor Anthems">♪ <span id="musicState">Music on</span></button>
-  <button id="sfxChip" class="chip" title="City sounds: weather, traffic and aircraft">FX <span id="sfxState">on</span></button>
-  <div class="stats">
+  <button id="musicChip" class="chip hud-extra" title="Background music: Eric Skiff's Resistor Anthems">♪ <span id="musicState">Music on</span></button>
+  <button id="sfxChip" class="chip hud-extra" title="City sounds: weather, traffic and aircraft">FX <span id="sfxState">on</span></button>
+  <div class="stats hud-extra">
     <div class="chip"><b>Pop</b><span id="sPop">0</span></div>
     <div class="chip"><b>Jobs</b><span id="sJobs">0</span></div>
     <div class="chip"><b>Cars</b><span id="sCars">0</span></div>
@@ -25,10 +25,11 @@
     <div class="chip"><b>Avg trip</b><span id="sTrip">-</span></div>
     <div class="chip"><b>Weather</b><span id="sWx">Sunny</span></div>
     <div class="chip"><b>Power</b><span id="sPow">0/0</span></div>
+    <div class="chip hidden" id="coinChip"><b>Coins</b><span id="sCoins">0</span></div>
   </div>
-  <div id="materials" class="material-row" aria-label="Generated material inventory"></div>
+  <div id="materials" class="material-row hud-extra" aria-label="Generated material inventory"></div>
   <div class="grow"></div>
-  <div class="seg" id="overlays">
+  <div class="seg hud-extra" id="overlays">
     <button data-o="heat" title="Congestion map (V)">Congestion</button>
     <button data-o="mood" class="on" title="Resident moods over homes (M)">Moods</button>
     <button data-o="occ" title="Building occupancy (C)">Occupancy</button>
@@ -37,11 +38,23 @@
     <button data-o="underground" title="Metro tunnels, junctions and reversing blocks (N)">Underground</button>
     <button data-o="districts" class="on" title="Show district paint (D)">Districts</button>
     <button data-o="weather" class="on" title="Weather (W)">Weather</button>
-    <button data-o="power" disabled title="The electricity grid is scaffolding only">Electricity</button>
   </div>
-  <button id="statsBtn" title="City statistics">Stats</button>
-  <button id="taxBtn" title="Set future sales and income tax policy">Tax</button>
+  <div id="underLayers" class="under-layers hidden">
+    <button id="underLayersBtn" title="Choose what the Underground view shows">Layers ▾</button>
+    <div id="underLayersMenu" class="under-menu hidden">
+      <label><input type="checkbox" id="underMetro" checked> Metro</label>
+      <label><input type="checkbox" id="underPower" checked> Electricity</label>
+    </div>
+  </div>
+  <button id="statsBtn" class="hud-extra" title="City statistics">Stats</button>
+  <button id="taxBtn" class="hud-extra" title="Set future sales and income tax policy">Tax</button>
+  <div id="devTools" class="dev-tools hidden" aria-label="Developer tools">
+    <button id="devTick" title="Advance the simulation by exactly one tick">Tick +1</button>
+    <label for="devTps">TPS</label>
+    <input id="devTps" type="number" min="0" max="5000" step="1" value="20" inputmode="numeric">
+  </div>
   <button id="menuBtn" title="Menu">☰</button>
+  <button id="hudToggle" class="chip" title="Collapse the HUD">⇱</button>
 </div>
 
 <div id="menu" class="panel hidden">
@@ -49,7 +62,7 @@
   <button data-m="file">Save as file (.save)</button>
   <button data-m="newWorld">New world…</button>
   <button data-m="worlds">Load / manage worlds…</button>
-  <button data-m="sound">Sound…</button>
+  <button data-m="settings">Settings…</button>
   <button data-m="start">Main menu</button>
   <button data-m="clearmap">Clear this district</button>
   <button data-m="help">How to play</button>
@@ -94,12 +107,6 @@
   <button id="zFit" title="Whole district (Z)">District</button>
   <button id="zRegion" title="Every district in the region">Region</button>
 </div>
-<div id="devPanel" class="panel dev-panel hidden" aria-label="Developer tools">
-  <b>DEV</b>
-  <button id="devTick" title="Advance the simulation by exactly one tick">Tick +1</button>
-  <label for="devTps">TPS</label>
-  <input id="devTps" type="number" min="0" max="5000" step="1" value="20" inputmode="numeric">
-</div>
 <div id="regionHint" class="panel">REGION · click a district to build in it · Esc or + to go back</div>
 <div id="fireMapPanel" class="panel"><b>ACTIVE FIRES</b><span id="fireMapCount">No active fires</span><button id="fireMapClose">Back to city</button></div>
 
@@ -119,6 +126,7 @@
 <div id="tip" class="panel hidden"></div>
 <div id="hover" class="hidden"></div>
 <div id="toasts"></div>
+<canvas id="pxCursor" class="hidden" width="13" height="13" aria-hidden="true"></canvas>
 
 <div id="saveDlg" class="panel dlg hidden" role="dialog" aria-label="Save and share">
   <div class="dlgHead"><h3>Save &amp; share</h3><button id="saveClose" title="Close">✕</button></div>
@@ -172,9 +180,8 @@
     <input type="range" id="volWeather" min="0" max="100" step="1" value="75" aria-label="Weather sound volume">
   </div>
   <p class="note">Vehicles covers cars, buses, trucks, trains and aircraft: engines, horns, rail joints and brakes. Sounds fade as they leave the view. Weather is rain, wind and thunder.</p>
-  <label class="sound-toggle"><input type="checkbox" id="soundDev"> <span>Developer mode</span></label>
   <div id="fxLevels" class="hidden">
-    <p class="note">Per-effect levels. Set one to 0 to mute it while debugging something else.</p>
+    <p class="note">Per-effect levels (Developer mode). Set one to 0 to mute it while debugging something else.</p>
     <div class="sound-row">
       <label for="volCar"><span>Cars</span><b id="volCarVal">100%</b></label>
       <input type="range" id="volCar" min="0" max="100" step="1" value="100" aria-label="Car volume">
@@ -212,9 +219,11 @@
   <ul>
     <li><b>Roads:</b> drag to draw streets (with sidewalks), country roads (none), highways or one-ways. Lay highways side by side to make them as wide as you like: half the rows run each way. Roads across water become bridges. Add <b>traffic lights</b> and <b>overpasses</b> at busy crossings.</li>
     <li><b>Buildings</b> need a road next to them. Click to place, or drag to paint rows of houses. Docks go on a shore, half over the water.</li>
+    <li><b>Survival:</b> tax revenue collected every city hour is the only money you get. Every road tile, building, pole and demolition has a price shown in the palette and the Tooltip; the treasury sits in the top bar. You start with 6,000 coins and 8% sales / 10% income tax, both adjustable under <b>Tax</b>.</li>
     <li><b>Parking:</b> offices and shops have fewer spaces than visitors. Full lots send drivers circling to a Parking Lot or Garage, or home unhappy.</li>
     <li><b>Walking:</b> sidewalks, footpaths, plazas and parks let people walk short trips. <b>Metro stations</b> take longer trips off the road, but a station is only useful once you draw <b>Metro Rails</b> (Metro tab) between it and another station.</li>
     <li><b>Freight:</b> farms, quarries, fisheries and rigs load their goods onto <b>trucks</b> at the kerb. Draw surface <b>Freight Track</b> (Transit tab, <kbd>I</kbd>) between <b>Train Yards</b>; each train carries 12-18 cars in runs of three, mixing passengers, materials, liquids and gas. Trains plan multi-stop tours between up to three yards, and a <b>Freight Line</b> tool gives chosen yards a dedicated loop. Track is split into signal blocks; a block turns red while a train holds the leg, and no two trains can occupy the same block. <b>Rail Signal</b> (<kbd>E</kbd>) adds a block boundary by hand. <b>Cargo Ports</b> send ships to other ports and islands, and <b>Distribution Terminals</b> sort truck cargo onto trains and quays. <b>Two-Way Track</b> lays a wide pair of lanes so trains pass each other without fusing into loops. Wherever track crosses a street a <b>crossing gate</b> appears automatically. Oil and gas buildings need a train yard or a warehouse within 5 blocks: trucks haul from the site to a warehouse, and the warehouse loads the trains.</li>
+    <li><b>Electricity:</b> buildings keep standing without power, but they only offer jobs, produce goods and take deliveries when connected. A <b>Power Pole</b> (one tile, fine on streets) reaches 5 blocks, a <b>Heavy-Duty Pole</b> (3×3) reaches 10, and <b>Underground Cable</b> reaches 3 tiles. Power plants only start producing once a heavy-duty pole stands within 10 blocks. Turn on <b>Underground</b> and use its <b>Layers</b> menu to see metro and electricity separately. The requirement can be switched off in Settings.</li>
     <li><b>Services &amp; health:</b> every five minutes, each nearby building has a 25% chance of catching fire from a burning building. After 30 minutes, its building turns charred and stops functioning until bulldozed. Rain and thunderstorms have a 4% chance per fire each world minute to put it out. Use the <b>Fires</b> button to see every active fire on a fire-only region map; click a marker to jump to it. Illness keeps workers home and makes their households travel less; billboards can promote or demote health nearby.</li>
     <li><b>Region:</b> nine connected districts, all simulated at once. Zoom out past a whole district to see them all, then click one to build there. Cars, boats and planes travel across all of them.</li>
     <li>Turn on <b>Congestion</b> to see jams as a green-to-red gradient. <b>Underground</b> strips the surface away and shows the metro network: rails, junction blocks where lines meet, reversing blocks where a train can turn back, and the trains themselves. <b>Save &amp; share</b> in the menu makes a save file or a share code.</li>
@@ -224,6 +233,36 @@
   <kbd>Q</kbd> inspect · <kbd>B</kbd> bulldoze · <kbd>R</kbd> street · <kbd>K</kbd> country road · <kbd>J</kbd> sidewalks · <kbd>O</kbd> one-way · <kbd>H</kbd> highway · <kbd>U</kbd> overpass · <kbd>L</kbd> light · <kbd>F</kbd> footpath · <kbd>T</kbd> metro rails · <kbd>I</kbd> freight track · <kbd>E</kbd> rail signal · <kbd>V</kbd> congestion · <kbd>M</kbd> moods · <kbd>N</kbd> underground · <kbd>Y</kbd> sky</p>
   <p class="note">Music: “Resistor Anthems” by Eric Skiff, used under CC BY 3.0 · EricSkiff.com. City sounds are generated live and follow the weather and what is on screen.</p>
   <div class="btns"><button id="helpClose" class="on">Start building</button></div>
+</div>
+
+<div id="settingsDlg" class="panel dlg hidden" role="dialog" aria-label="Settings">
+  <div class="dlgHead"><h3>Settings</h3><button id="settingsClose" title="Close">✕</button></div>
+  <section>
+    <h4>TERRAIN</h4>
+    <label class="sound-toggle"><input type="checkbox" id="settingsSmoothBlend"> <span>Smooth biome blend</span></label>
+    <p class="note">Fades one biome's colours into the next pixel by pixel, on top of both dither layers, so borders read as a soft gradient. The blend stays partial, so the ordered speckle still shows through.</p>
+    <label class="sound-toggle"><input type="checkbox" id="settingsBiomeBorders"> <span>Biome borders</span></label>
+    <p class="note">Draws a bold black line along every seam between two biomes to separate them. Roads, trees and buildings still draw over the line.</p>
+  </section>
+  <section>
+    <h4>SOUND</h4>
+    <label class="sound-toggle"><input type="checkbox" id="settingsMusic" checked> <span>Background music</span></label>
+    <label class="sound-toggle"><input type="checkbox" id="settingsSfx" checked> <span>City sounds</span></label>
+    <label class="sound-toggle"><input type="checkbox" id="settingsPauseSounds" checked> <span>Pause city sounds while the game is paused</span></label>
+    <div class="btns"><button id="settingsSound">Volume &amp; effects…</button></div>
+  </section>
+  <section>
+    <h4>GAME</h4>
+    <label class="sound-toggle"><input type="checkbox" id="settingsPowerNeed" checked> <span>Buildings need electricity to operate</span></label>
+    <p class="note">When on, a building still stands but stops offering jobs, producing goods and taking deliveries until a power pole, heavy-duty pole or buried cable reaches it. Power plants only run once a heavy-duty pole is within 10 blocks.</p>
+    <label class="sound-toggle"><input type="checkbox" id="settingsDev"> <span>Developer mode</span></label>
+    <p class="note">Adds tick tools to the top bar and per-effect sound levels to the volume dialog.</p>
+  </section>
+  <section>
+    <h4>DISPLAY</h4>
+    <div class="btns"><button id="settingsFullscreen">Toggle fullscreen</button></div>
+    <p class="note">Fullscreen locks the mouse inside the window, so moving the cursor to an edge cannot drift the view or click outside the city. Press Esc to release it.</p>
+  </section>
 </div>
 
 <div id="startScreen" class="start-screen">
@@ -247,7 +286,7 @@
       <div class="world-preview-label">RECENTLY PLAYED</div>
       <div class="preview-divider"></div>
       <div id="recentWorlds" class="recent-worlds" aria-live="polite"></div>
-      <button id="startSettings" class="menu-secondary settings-button" type="button" disabled aria-disabled="true">Settings <span>IN DEVELOPMENT</span></button>
+      <button id="startSettings" class="menu-secondary settings-button" type="button">Settings</button>
     </aside>
   </main>
   <footer class="menu-footer"><span>PIXELCITY <b>·</b> SANDBOX CITY BUILDER</span><span>TAKE YOUR TIME. THE CITY WILL WAIT.</span></footer>
@@ -274,8 +313,8 @@
               <button type="button" class="option-card selected" aria-pressed="true" data-mode-choice="sandbox">
                 <span class="option-icon" aria-hidden="true">▦</span><b>Sandbox</b><small>Build freely. Your city, your rules.</small><span class="option-check" aria-hidden="true">✓</span>
               </button>
-              <button type="button" class="option-card disabled-option" disabled title="Survival mode is still in development">
-                <span class="option-icon" aria-hidden="true">◷</span><b>Survival</b><small>Balance resources and grow carefully.</small><span class="coming-soon">IN DEVELOPMENT</span>
+              <button type="button" class="option-card" aria-pressed="false" data-mode-choice="survival">
+                <span class="option-icon" aria-hidden="true">◷</span><b>Survival</b><small>Build and bulldoze with tax revenue. Every project has a price.</small><span class="option-check" aria-hidden="true">✓</span>
               </button>
             </div>
           </section>
@@ -322,7 +361,7 @@
 
 <div id="taxDlg" class="panel dlg hidden" role="dialog" aria-labelledby="taxTitle">
   <div class="dlgHead"><h3 id="taxTitle">Tax policy</h3><button id="taxClose" title="Close">✕</button></div>
-  <p class="note">Saved as policy foundations; collection will be connected to the future economy system.</p>
+  <p class="note" id="taxNote">Tax revenue is collected every city hour.</p>
   <label for="taxSales">Sales tax <span id="taxSalesValue">0%</span></label><input id="taxSales" type="range" min="0" max="30" step="1" value="0">
   <label for="taxIncome">Income tax <span id="taxIncomeValue">0%</span></label><input id="taxIncome" type="range" min="0" max="50" step="1" value="0">
 </div>

@@ -45,6 +45,18 @@ function makeIcon(id) {
     case 'path': grass(); drawPathTile(t, 0, 0, 6, 0); drawPathTile(t, 9, 0, 12, 0); drawPathTile(t, 0, 9, 3, 0); drawPathTile(t, 9, 9, 9, 0); break;
     case 'plaza': for (let k = 0; k < 4; k++) drawPlazaTile(t, (k & 1) * 9, (k >> 1) * 9, k === 1 ? 5 : 2); break;
     case 'tree': aw = ah = 9; grass(); drawTree(t, 0, 0, 1); break;
+    case 'pole': aw = ah = 9; grass();
+      t.fillStyle = '#22262f'; t.fillRect(4, 5, 2, 4);
+      t.fillStyle = '#9aa0ae'; t.fillRect(4, 1, 1, 7); t.fillRect(2, 2, 5, 1);
+      t.fillStyle = '#ffd75e'; t.fillRect(2, 1, 1, 1); t.fillRect(6, 1, 1, 1); break;
+    case 'tower': aw = ah = 27; grass();
+      t.fillStyle = '#5c6270'; t.fillRect(2, 2, 2, 23); t.fillRect(23, 2, 2, 23);
+      t.fillRect(4, 4, 19, 1); t.fillRect(4, 23, 19, 1);
+      t.fillStyle = '#8f95a4'; t.fillRect(4, 4, 1, 20); t.fillRect(22, 4, 1, 20); t.fillRect(2, 2, 23, 1); t.fillRect(2, 24, 23, 1);
+      t.fillStyle = '#ffd75e'; t.fillRect(13, 1, 1, 1); t.fillRect(13, 25, 1, 1); break;
+    case 'cable': aw = ah = 9; t.fillStyle = '#0b1118'; t.fillRect(0, 0, 9, 9);
+      t.fillStyle = '#b48a24'; t.fillRect(0, 4, 9, 1); t.fillRect(4, 0, 1, 9);
+      t.fillStyle = '#ffd75e'; t.fillRect(4, 4, 1, 1); break;
     case 'water': aw = ah = 9; t.fillStyle = '#2e6cb4'; t.fillRect(0, 0, 9, 9); t.fillStyle = '#68a2e0'; t.fillRect(1, 2, 3, 1); t.fillRect(5, 5, 3, 1); t.fillRect(2, 7, 2, 1); break;
     case 'land': aw = ah = 9; t.fillStyle = '#589c44'; t.fillRect(0, 0, 9, 9); t.fillStyle = '#d6c48c'; t.fillRect(0, 7, 9, 2); t.fillStyle = '#2e6cb4'; t.fillRect(0, 8, 9, 1); break;
     case 'district': aw = ah = 18; t.fillStyle = '#5ce08a'; t.fillRect(0, 0, 18, 18); t.fillStyle = '#5a9e45'; t.fillRect(3, 3, 12, 12); t.strokeStyle = '#ffffff'; t.lineWidth = 1; t.strokeRect(0.5, 0.5, 17, 17); break;
@@ -74,6 +86,7 @@ function showTip(el, id) {
   if (t.key) { const k = document.createElement('span'); k.style.color = 'var(--dim)'; k.textContent = ` [${t.key}]`; tipEl.append(k); }
   tipEl.append(document.createElement('br'), document.createTextNode(t.desc));
   if (t.stats) { const s = document.createElement('span'); s.className = 's'; s.textContent = t.stats; tipEl.append(document.createElement('br'), s); }
+  if (survivalMode()) { const lp = priceLabel(id); if (lp) { const p = document.createElement('span'); p.className = 's'; p.textContent = lp; tipEl.append(document.createElement('br'), p); } }
   tipEl.classList.remove('hidden');
   const r = el.getBoundingClientRect(), tr = tipEl.getBoundingClientRect();
   tipEl.style.left = Math.max(8, Math.min(innerWidth - tr.width - 8, r.left + r.width / 2 - tr.width / 2)) + 'px';
@@ -157,6 +170,10 @@ function openCat(cat) {
     b.append(icon(id));
     const nm = document.createElement('span'); nm.textContent = t.name; b.append(nm);
     if (t.stats) { const s = document.createElement('small'); s.textContent = t.stats.split(' · ')[0]; b.append(s); }
+    if (survivalMode()) {
+      const lp = priceLabel(id);
+      if (lp) { const p = document.createElement('small'); p.className = 'price'; p.textContent = lp; b.append(p); }
+    }
     if (t.key) { const k = document.createElement('kbd'); k.textContent = t.key; b.append(k); }
     b.onclick = () => setTool(id);
     b.onmouseenter = () => showTip(b, id); b.onmouseleave = hideTip;
@@ -212,14 +229,51 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => setSp
 let railViewAuto = false;
 function syncOverlayButtons() {
   document.querySelectorAll('#overlays button').forEach(b => b.classList.toggle('on', !!overlays[b.dataset.o]));
+  syncUnderLayers();
+}
+// The underground layer can show metro, electricity, or both. The picker only
+// appears while the layer itself is on.
+function syncUnderLayers() {
+  const box = document.getElementById('underLayers');
+  if (box) box.classList.toggle('hidden', !overlays.underground);
+  const metro = document.getElementById('underMetro'), pw = document.getElementById('underPower');
+  if (metro) metro.checked = underView.metro;
+  if (pw) pw.checked = underView.power;
 }
 function toggleOverlay(o) {
-  if (o === 'power') return;   // electricity is scaffolding only
   overlays[o] = !overlays[o];
   if (o === 'underground') railViewAuto = false;   // switched by hand: leave it alone
   syncOverlayButtons();
   if (o === 'heat') { document.getElementById('cong').classList.toggle('hidden', !overlays.heat); if (overlays.heat) { computeArea(); updateHotspots(); } }
 }
+{
+  const btn = document.getElementById('underLayersBtn'), menu = document.getElementById('underLayersMenu');
+  if (btn && menu) {
+    btn.onclick = e => { e.stopPropagation(); menu.classList.toggle('hidden'); };
+    document.addEventListener('pointerdown', e => {
+      const box = document.getElementById('underLayers');
+      if (box && !box.contains(e.target)) menu.classList.add('hidden');
+    });
+  }
+  for (const [id, key] of [['underMetro', 'metro'], ['underPower', 'power']]) {
+    const el = document.getElementById(id);
+    if (el) el.onchange = () => { underView[key] = el.checked; };
+  }
+}
+// Whether buildings need the grid is a world setting, kept in the save with the
+// rest of the rules.
+function syncPowerSetting() {
+  const el = document.getElementById('settingsPowerNeed');
+  if (el) el.checked = worldSettings.powerRequired !== false;
+}
+{
+  const el = document.getElementById('settingsPowerNeed');
+  if (el) el.onchange = () => {
+    worldSettings.powerRequired = el.checked;
+    if (typeof mapChanged === 'function') mapChanged();
+  };
+}
+
 // Worst spots: peaks of the area congestion field, at least 8 tiles apart.
 function updateHotspots() {
   const el = document.getElementById('hotList');
@@ -259,16 +313,24 @@ document.querySelectorAll('#overlays button').forEach(b => b.onclick = () => tog
 const menuEl = document.getElementById('menu');
 document.getElementById('menuBtn').onclick = () => menuEl.classList.toggle('hidden');
 const taxDlg = document.getElementById('taxDlg');
+function updateTaxNote() {
+  const el = document.getElementById('taxNote');
+  if (!el) return;
+  el.textContent = survivalMode()
+    ? `Treasury ${coinText(finance.coins)} coins · collected today ${coinText(finance.taxToday)} · about ${coinText(projectedHourlyTax())} per hour at these rates.`
+    : 'Sandbox: buildings and bulldozing are free. Tax figures are shown for information only.';
+}
 document.getElementById('taxBtn').onclick = () => {
   document.getElementById('taxSales').value = worldSettings.taxSales || 0;
   document.getElementById('taxIncome').value = worldSettings.taxIncome || 0;
   document.getElementById('taxSalesValue').textContent = `${worldSettings.taxSales || 0}%`;
   document.getElementById('taxIncomeValue').textContent = `${worldSettings.taxIncome || 0}%`;
+  updateTaxNote();
   taxDlg.classList.remove('hidden');
 };
 document.getElementById('taxClose').onclick = () => taxDlg.classList.add('hidden');
-document.getElementById('taxSales').oninput = e => { worldSettings.taxSales = +e.target.value; document.getElementById('taxSalesValue').textContent = `${e.target.value}%`; };
-document.getElementById('taxIncome').oninput = e => { worldSettings.taxIncome = +e.target.value; document.getElementById('taxIncomeValue').textContent = `${e.target.value}%`; };
+document.getElementById('taxSales').oninput = e => { worldSettings.taxSales = +e.target.value; document.getElementById('taxSalesValue').textContent = `${e.target.value}%`; updateTaxNote(); };
+document.getElementById('taxIncome').oninput = e => { worldSettings.taxIncome = +e.target.value; document.getElementById('taxIncomeValue').textContent = `${e.target.value}%`; updateTaxNote(); };
 // The page can't use confirm() everywhere it runs, so it asks in its own dialog.
 let confirmFn = null;
 function askConfirm(msg, fn) { document.getElementById('confirmMsg').textContent = msg; confirmFn = fn; confirmEl.classList.remove('hidden'); document.getElementById('confirmNo').focus(); }
@@ -281,12 +343,33 @@ menuEl.querySelectorAll('button').forEach(b => b.onclick = () => {
   else if (m === 'file') downloadSave();
   else if (m === 'newWorld') openWorldSetup();
   else if (m === 'worlds') openWorldList('game');
+  else if (m === 'settings') openSettingsDlg();
   else if (m === 'sound') openSoundDlg();
   else if (m === 'start') returnToStartScreen();
   else if (m === 'clearmap') { const d = camDistrict(); askConfirm(`Clear everything built in the ${DISTRICTS[d]} district?`, () => clearDistrict(d)); }
   else if (m === 'help') helpEl.classList.remove('hidden');
 });
 document.getElementById('helpClose').onclick = () => helpEl.classList.add('hidden');
+// Compact HUD: the top bar keeps only the clock, speeds, menu and this toggle.
+const HUD_KEY = SAVE_KEY + '.hud';
+let hudCollapsed = false;
+try { hudCollapsed = localStorage.getItem(HUD_KEY) === '1'; } catch (e) { /* defaults */ }
+function applyHudCollapse() {
+  document.body.classList.toggle('hud-compact', hudCollapsed);
+  const b = document.getElementById('hudToggle');
+  if (!b) return;
+  b.textContent = hudCollapsed ? '▣' : '⇱';
+  b.title = hudCollapsed ? 'Show the full HUD' : 'Collapse the HUD';
+  b.classList.toggle('on', hudCollapsed);
+}
+const hudToggleEl = document.getElementById('hudToggle');
+if (hudToggleEl) hudToggleEl.onclick = () => {
+  hudCollapsed = !hudCollapsed;
+  try { localStorage.setItem(HUD_KEY, hudCollapsed ? '1' : '0'); } catch (e) { /* private mode */ }
+  applyHudCollapse();
+  if (typeof layoutBottom === 'function') layoutBottom();
+};
+applyHudCollapse();
 document.getElementById('zOut').onclick = () => zoomStep(-1);
 document.getElementById('zIn').onclick = () => zoomStep(1);
 document.getElementById('zFit').onclick = () => { const d = camDistrict(); if (regionView) closeRegion(); fitDistrict(d); };
@@ -397,6 +480,7 @@ function select(sel) {
     html += row('Road access', 'ivRoad') + row('Walk score', 'ivWalk') + row('Cars heading here', 'ivIncoming');
     html += row('District', 'ivDistrict');
     if (d.homes) html += row('Job mood', 'ivMoodJob') + row('Transport mood', 'ivMoodRide') + row('Home mood', 'ivMoodHome') + row('Health mood', 'ivMoodHealth') + row('Birth mood', 'ivMoodBirth') + row('Local mood', 'ivMoodLocal') + row('Parks & green', 'ivMoodGreen') + row('Quiet', 'ivMoodQuiet') + row('Clean air', 'ivMoodAir') + row('Local safety', 'ivMoodSafety') + row('Health care nearby', 'ivMoodCare');
+    if (worldSettings.powerRequired) html += row('Electricity', 'ivGrid');
     if (POWER_REQ[b.type]) html += row('Power output', 'ivPower') + row('Needs', 'ivPowerNeed');
     }
     html += `<div class="btns"><button class="danger" id="iDel">Bulldoze</button></div>`;
@@ -422,7 +506,12 @@ function select(sel) {
   if (sel.kind === 'bld') ic.append(icon('b:' + B(sel.id).type));
   else ic.append(icon(sel.kind === 'light' ? 'light' : sel.kind === 'crossing' ? 'gate' : overpass[sel.i] ? 'overpass' : tile[sel.i] === 2 ? 'highway' : oneway[sel.i] ? 'oneway' : walkway[sel.i] ? 'road' : 'country'));
   document.getElementById('iClose').onclick = () => select(null);
-  if (sel.kind === 'bld') document.getElementById('iDel').onclick = () => { const b = B(sel.id); if (b) { removeBuilding(b); mapChanged(); } select(null); };
+  if (sel.kind === 'bld') document.getElementById('iDel').onclick = () => {
+    const b = B(sel.id); if (!b) return;
+    const fee = demolishBuildingPrice(b);
+    if (!spendCoins(fee)) { toast(`Demolishing this costs ${fee} coins.`); return; }
+    removeBuilding(b); mapChanged(); select(null);
+  };
   if (sel.kind === 'light') {
     const L = lights.get(sel.i);
     const bind = (id, key, lab) => { const el = document.getElementById(id); el.oninput = () => { L[key] = +el.value; document.getElementById(lab).textContent = el.value + 's'; }; };
@@ -448,9 +537,9 @@ function select(sel) {
 function buildRoadButtons() {
   const i = selection.i, box = document.getElementById('iRoadBtns');
   box.innerHTML = '';
-  const btn = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { fn(); markTiles([i]); mapChanged(); if (selection) select(lights.has(i) ? {kind: 'light', i} : isRoad(i) ? {kind: 'road', i} : null); }; box.append(b); };
-  if (deg[i] >= 3 && !lights.has(i) && !overpass[i]) btn('Add traffic light', () => lights.set(i, {ns: 8, ew: 8, off: 0}));
-  if (deg[i] === 4) btn(overpass[i] ? 'Remove overpass' : 'Make overpass', () => { overpass[i] = overpass[i] ? 0 : 1; lights.delete(i); });
+  const btn = (label, fn, cost = 0) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { if (cost && !spendCoins(cost)) { toast(`That costs ${cost} coins.`); return; } fn(); markTiles([i]); mapChanged(); if (selection) select(lights.has(i) ? {kind: 'light', i} : isRoad(i) ? {kind: 'road', i} : null); }; box.append(b); };
+  if (deg[i] >= 3 && !lights.has(i) && !overpass[i]) btn('Add traffic light', () => lights.set(i, {ns: 8, ew: 8, off: 0}), TOOL_PRICE.light.flat);
+  if (deg[i] === 4) btn(overpass[i] ? 'Remove overpass' : 'Make overpass', () => { overpass[i] = overpass[i] ? 0 : 1; lights.delete(i); }, overpass[i] ? 0 : TOOL_PRICE.overpass.flat);
   if (tile[i] === 1) {
     btn(walkway[i] ? 'Remove sidewalks' : 'Add sidewalks', () => { walkway[i] = walkway[i] ? 0 : 1; });
     btn(oneway[i] ? 'Rotate one-way ↻' : 'Make one-way', () => { oneway[i] = oneway[i] ? oneway[i] % 4 + 1 : 2; });
@@ -458,7 +547,7 @@ function buildRoadButtons() {
     btn('Upgrade to highway', () => { tile[i] = 2; oneway[i] = 0; walkway[i] = 0; });
   } else btn('Downgrade to street', () => { tile[i] = 1; walkway[i] = 1; });
   const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Bulldoze';
-  del.onclick = () => { tile[i] = 0; oneway[i] = 0; walkway[i] = 0; overpass[i] = 0; lights.delete(i); markTiles([i]); mapChanged(); select(null); };
+  del.onclick = () => { if (!spendCoins(DEMOLISH_TILE)) { toast(`Bulldozing costs ${DEMOLISH_TILE} coins.`); return; } tile[i] = 0; oneway[i] = 0; walkway[i] = 0; overpass[i] = 0; lights.delete(i); markTiles([i]); mapChanged(); select(null); };
   box.append(del);
 }
 // A crossing can only carry a gate where the rails run straight across the
@@ -471,7 +560,8 @@ function buildCrossButtons() {
     const b = document.createElement('button');
     b.textContent = gates.has(i) ? 'Remove crossing gate' : 'Add crossing gate';
     b.onclick = () => {
-      if (gates.has(i)) { gates.delete(i); gateOff[i] = 1; } else { gateOff[i] = 0; gates.add(i); }
+      if (gates.has(i)) { gates.delete(i); gateOff[i] = 1; }
+      else { if (!spendCoins(TOOL_PRICE.gate.flat)) { toast(`A crossing gate costs ${TOOL_PRICE.gate.flat} coins.`); return; } gateOff[i] = 0; gates.add(i); }
       mapChanged(); select({kind: 'crossing', i});
     };
     box.append(b);
@@ -543,8 +633,11 @@ function updateInspector() {
       setT('ivAdMood', e.count ? `${e.mood >= 0 ? '+' : ''}${Math.round(e.mood * 100)} pts` : 'no health ad nearby');
       setT('ivAdRisk', e.count ? `${e.risk >= 0 ? '+' : ''}${Math.round(e.risk * 100)}%` : '-');
     }
+    if (worldSettings.powerRequired) setT('ivGrid', b.powered ? 'connected' : 'not connected');
     if (POWER_REQ[b.type]) {
-      setT('ivPower', POWER_REQ[b.type].out + ' MW (not wired up yet)');
+      const plant = power.plants.find(p => p.id === b.id);
+      const wired = !!(plant && plant.wired);
+      setT('ivPower', (wired ? POWER_REQ[b.type].out : 0) + ' MW' + (wired ? '' : ' (needs a heavy-duty pole)'));
       setT('ivPowerNeed', powerReqMet(b.type) ? 'met' : 'missing ' + powerGap(b.type));
     }
   } else if (s.kind === 'light') {
@@ -611,7 +704,7 @@ function hud(dt) {
   sunCtx.fillRect(2, 2, 5, 5); sunCtx.fillRect(3, 1, 3, 7); sunCtx.fillRect(1, 3, 7, 3);
   if (night) { sunCtx.fillStyle = '#1b2034'; sunCtx.fillRect(4, 1, 4, 5); }
   let jobs = 0, employed = 0, moodSum = 0, sleep = 0;
-  for (const b of buildings.values()) { jobs += BT[b.type].jobs; sleep += b.asleep; }
+  for (const b of buildings.values()) { if (operates(b)) jobs += BT[b.type].jobs; sleep += b.asleep; }
   for (const a of agents) { if (a.job) employed++; moodSum += a.mood; }
   setT('sPop', agents.length);
   setT('sJobs', `${employed}/${jobs}`);
@@ -622,7 +715,11 @@ function hud(dt) {
   const avg = stats.trips.length ? stats.trips.reduce((s, v) => s + v, 0) / stats.trips.length : 0;
   setT('sTrip', stats.trips.length ? `${Math.round(avg)} min` : '-');
   setT('sWx', weatherNow().name);
-  setT('sPow', `${power.capacity}/${power.demand}`);
+  setT('sPow', `${power.served}/${power.demand}`);
+  const coinChip = document.getElementById('coinChip');
+  if (coinChip) coinChip.classList.toggle('hidden', !survivalMode());
+  setT('sCoins', coinText(finance.coins));
+  updateTaxNote();
   setT('gTi', Math.round(stats.ti * 100) + '%');
   setT('gWait', Math.round(stats.wait || 0));
   setT('gFail', stats.frustrated);
@@ -678,6 +775,8 @@ function updateHover() {
       if (d.cap) txt += ` · parked ${b.cars}/${d.cap}`;
       if (b.road < 0 && b.walk < 0) txt += ' · NO ACCESS';
     }
+  } else if (poleOn[i] || towerAt[i] >= 0) {
+    txt = towerAt[i] >= 0 ? 'Heavy-duty power pole · 10-block reach' : 'Power pole · 5-block reach';
   } else if (isRoad(i)) {
     txt = (overpass[i] ? 'Overpass' : deg[i] >= 3 ? (lights.has(i) ? 'Signal' : 'Intersection') : trackOn[i] ? 'Level crossing' : tile[i] === 2 ? (autoOw[i] ? 'Highway (2 lanes)' : 'Highway') : water[i] ? 'Bridge' : oneway[i] ? 'One-way' : walkway[i] ? 'Street' : 'Country road') + ' · ' + heatLabel(heat[i]);
     if (connections.includes(i)) txt += ' · leaves the region';

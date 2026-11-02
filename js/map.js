@@ -19,6 +19,39 @@ function markDirty(ax, ay, bx, by) {
   updateMini(Math.max(0, x0 - 3), Math.max(0, y0 - 3), Math.min(MW - 1, x1 + 3), Math.min(MH - 1, y1 + 3));
 }
 function markAllDirty() { chunks.clear(); updateMini(0, 0, MW - 1, MH - 1); }
+// Display-only terrain options. They are preferences for this device, not part
+// of the world: they change how the ground is painted and nothing else, so they
+// live in localStorage instead of the save.
+const VIEW_KEY = SAVE_KEY + '.view';
+const viewSettings = {smoothBlend: false, biomeBorders: false};
+function viewLoad() {
+  try {
+    const s = JSON.parse(localStorage.getItem(VIEW_KEY));
+    if (!s || typeof s !== 'object') return;
+    viewSettings.smoothBlend = s.smoothBlend === true;
+    viewSettings.biomeBorders = s.biomeBorders === true;
+  } catch (e) { /* defaults */ }
+}
+function viewSave() {
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(viewSettings)); } catch (e) { /* private mode */ }
+}
+// A chunk bakes the terrain paint, so both options need every chunk redrawn.
+function setViewSetting(key, on) {
+  if (!(key in viewSettings)) return;
+  viewSettings[key] = !!on;
+  viewSave();
+  markAllDirty();
+}
+function syncViewSettingsUI() {
+  const a = document.getElementById('settingsSmoothBlend'), b = document.getElementById('settingsBiomeBorders');
+  if (a) a.checked = viewSettings.smoothBlend;
+  if (b) b.checked = viewSettings.biomeBorders;
+}
+for (const [id, key] of [['settingsSmoothBlend', 'smoothBlend'], ['settingsBiomeBorders', 'biomeBorders']]) {
+  const el = document.getElementById(id);
+  if (el) el.onchange = () => setViewSetting(key, el.checked);
+}
+viewLoad();
 const markTiles = tiles => { if (!tiles.length) return; let x0 = MW, y0 = MH, x1 = 0, y1 = 0; for (const i of tiles) { const x = i % MW, y = i / MW | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } markDirty(x0, y0, x1, y1); };
 function getChunk(cx, cy) {
   const k = cy * NCX + cx;
@@ -52,6 +85,18 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // biomes around it picks one consistently (and the starting point is hashed).
 const DIR8X = [1, 1, 0, -1, -1, -1, 0, 1];
 const DIR8Y = [0, 1, 1, 1, 0, -1, -1, -1];
+// Optional smooth blend on top of both dither layers. Each pixel keeps its
+// dithered palette colour, then takes a share of the matching colour from the
+// biome across the border. The share falls off with distance, so the seam reads
+// as a gradient while the speckle underneath still shows through.
+const SMOOTH_SHARE = new Uint16Array(8);
+for (let k = 0; k < SMOOTH_SHARE.length; k++) SMOOTH_SHARE[k] = Math.round(140 * Math.max(0, 5 - k) / 5);
+// Weighted mix of two packed RGBA colours, t in 0..256 (256 is all `b`).
+function mixPacked(a, b, t) {
+  const rb = (((a & 0xff00ff) * (256 - t) + (b & 0xff00ff) * t) >> 8) & 0xff00ff;
+  const g = ((((a >>> 8) & 0xff) * (256 - t) + ((b >>> 8) & 0xff) * t) >> 8) & 0xff;
+  return (rb | (g << 8) | 0xff000000) >>> 0;
+}
 
 // Which biome a tile's ground looks like. Called for the chunk and a one-tile
 // ring, so the pixel stitcher can compare against neighbouring *looks* rather
@@ -116,6 +161,7 @@ function buildChunk(cx, cy) {
   const hb = new Int32Array(ph);
   for (let yy = 0; yy < ph; yy++) hb[yy] = (ty0 * T + yy) * 668265263 + 7 * 1442695041;
   const bdH = new Int32Array(T), palH = new Array(T);
+  const smooth = viewSettings.smoothBlend, borders = viewSettings.biomeBorders;
   // Column index into the 4x4 dither pattern, shared by every row of the chunk.
   const dhx = new Uint8Array(pw);
   for (let xx = 0; xx < pw; xx++) dhx[xx] = (tx0 * T + xx) & 3;
@@ -166,6 +212,8 @@ function buildChunk(cx, cy) {
       // identical everywhere along a border.
       const bi = effB[effIdx(tx, ty)], pal = PAL_RGB[bi] || PAL_RGB[1];
       const band = 2 + ((hash(tx >> 1, ty >> 1, 0x9e3779b1) * 3) | 0);
+      // With the smooth blend on, distances are tracked a little further in.
+      const edgeCap = smooth ? 7 : EDGE_BLEND + 1;
       const nbPal = (bx, by) => {
         const b2 = effB[effIdx(bx, by)];
         return b2 !== bi ? PAL_RGB[b2] : null;
@@ -177,7 +225,7 @@ function buildChunk(cx, cy) {
       const edge = pW || pE || pN || pS;
       if (edge) {
         for (let lx = 0; lx < T; lx++) {
-          let bd = EDGE_BLEND + 1, p = null;
+          let bd = edgeCap, p = null;
           if (lx < bd && pW) { bd = lx; p = pW; }
           if (T - 1 - lx < bd && pE) { bd = T - 1 - lx; p = pE; }
           bdH[lx] = bd; palH[lx] = p;
@@ -185,22 +233,26 @@ function buildChunk(cx, cy) {
       }
       for (let ly = 0; ly < T; ly++) {
         const row = (py0 + ly) * pw + px0, h = hb[py0 + ly];
-        const upBd = ly < EDGE_BLEND + 1 && pN ? ly : EDGE_BLEND + 1;
-        const dnBd = T - 1 - ly < EDGE_BLEND + 1 && pS ? T - 1 - ly : EDGE_BLEND + 1;
+        const upBd = ly < edgeCap && pN ? ly : edgeCap;
+        const dnBd = T - 1 - ly < edgeCap && pS ? T - 1 - ly : edgeCap;
         const bayerRow = ((ty * T + ly) & 3) * 4;
         for (let lx = 0; lx < T; lx++) {
           const v0 = (hx[px0 + lx] + h) | 0;
           const v = Math.imul(v0 ^ (v0 >>> 13), 1274126177) ^ 0;
           const n = (v ^ (v >>> 16)) >>> 0;
           const k = n > N_LIGHT ? 1 : n < N_DARK ? 2 : n < N_FLOWER1 ? 3 : n < N_FLOWER2 ? 4 : 0;
-          let col = pal[k];
+          let col = pal[k], nb2 = null, bd = edgeCap;
           if (edge) {
-            let bd = bdH[lx], nb2 = palH[lx];
+            bd = bdH[lx]; nb2 = palH[lx];
             if (upBd < bd) { bd = upBd; nb2 = pN; }
             if (dnBd < bd) { bd = dnBd; nb2 = pS; }
             // 50/50 on the border itself, thinning to nothing `band` pixels in.
             if (nb2 && bd < band && BAYER4[bayerRow + dhx[px0 + lx]] < Math.round(8 * (band - bd) / band)) col = nb2[k];
           }
+          // Smooth blend: ease the whole border band toward the neighbour's own
+          // colour for this pixel, dither included. The share stays below 60%, so
+          // the ordered speckle is still visible once the gradient settles.
+          if (smooth && nb2) col = mixPacked(col, nb2[k], SMOOTH_SHARE[bd]);
           d[row + lx] = col;
         }
       }
@@ -217,6 +269,21 @@ function buildChunk(cx, cy) {
     if (water[i] || biome[i] !== 4) continue;
     const grain = (i % 7) + ':' + ((i / 11 | 0) % 9);
     c.drawImage(sprite('terrain', 'snow_grass', {seed: i}, grain), tx * T - tx0 * T, ty * T - ty0 * T);
+  }
+  // Optional biome border layer: a bold black line down every seam between two
+  // different biomes. It is painted on the ground, so roads, trees and buildings
+  // still draw over it. Water is left alone: the sand bank already reads as an
+  // edge, and outlining every coast would drown the map in black.
+  if (borders) {
+    const line = Math.max(2, T >> 2);
+    c.fillStyle = '#000';
+    for (let ty = ty0; ty < ty0 + CHH; ty++) for (let tx = tx0; tx < tx0 + CW; tx++) {
+      const i = ty * MW + tx, bi = biome[i];
+      if (water[i]) continue;
+      const x0 = (tx - tx0) * T, y0 = (ty - ty0) * T;
+      if (tx < MW - 1 && !water[i + 1] && biome[i + 1] !== bi) c.fillRect(x0 + T - line, y0, line, T);
+      if (ty < MH - 1 && !water[i + MW] && biome[i + MW] !== bi) c.fillRect(x0, y0 + T - line, T, line);
+    }
   }
   c.translate(-tx0 * T, -ty0 * T);
   for (let ty = ty0; ty < ty0 + CHH; ty++) for (let tx = tx0; tx < tx0 + CW; tx++) drawTile(c, ty * MW + tx);
@@ -469,6 +536,49 @@ function warehouseNear(x, y, w, h) {
   return false;
 }
 const needsRoad = type => !isLeisureWalk(type) && type !== 'metro';
+// ---- Electricity grid -------------------------------------------------
+// Only three things matter for coverage: a standard pole reaches five blocks, a
+// heavy-duty pole ten, a buried cable three. Distances are measured between
+// footprints, so a wide building is served if any of its tiles is in reach.
+function stampPower(ci, r, mask) {
+  const cx = ci % MW, cy = (ci / MW) | 0;
+  const x0 = Math.max(0, cx - r), x1 = Math.min(MW - 1, cx + r);
+  const y0 = Math.max(0, cy - r), y1 = Math.min(MH - 1, cy + r);
+  for (let y = y0; y <= y1; y++) { const row = y * MW; for (let x = x0; x <= x1; x++) powerCover[row + x] |= mask; }
+}
+function rebuildPowerCover() {
+  powerCover.fill(0);
+  for (let i = 0; i < N; i++) if (poleOn[i]) stampPower(i, POWER_GRID.pole, 1);
+  for (const ci of towers.keys()) stampPower(ci, POWER_GRID.tower, 2);
+  for (let i = 0; i < N; i++) if (cableOn[i]) stampPower(i, POWER_GRID.cable, 4);
+}
+// The grid bits reaching any tile of a building's footprint.
+function powerMaskOf(b) {
+  let mask = 0;
+  for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) mask |= powerCover[yy * MW + xx];
+  return mask;
+}
+function canPoleAt(i) { return !water[i] && !bldAt[i] && towerAt[i] < 0; }
+function canCableAt(i) { return !water[i] && !bldAt[i]; }
+function towerFits(cx, cy) {
+  if (cx < 1 || cy < 1 || cx >= MW - 1 || cy >= MH - 1) return false;
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
+    const i = y * MW + x;
+    if (water[i] || bldAt[i] || tile[i] || towerAt[i] >= 0 || poleOn[i]) return false;
+  }
+  return true;
+}
+function addTower(ci) {
+  const cx = ci % MW, cy = (ci / MW) | 0;
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) towerAt[y * MW + x] = ci;
+  towers.set(ci, {x: cx, y: cy});
+}
+function removeTower(ci) {
+  const d = towers.get(ci);
+  if (!d) return;
+  for (let y = d.y - 1; y <= d.y + 1; y++) for (let x = d.x - 1; x <= d.x + 1; x++) if (towerAt[y * MW + x] === ci) towerAt[y * MW + x] = -1;
+  towers.delete(ci);
+}
 // Why a plot cannot take a building. An empty string means it fits. The order
 // matters: an unmet research requirement is a more useful answer than a
 // shoreline complaint on a dam that is not unlocked yet.
@@ -525,20 +635,45 @@ function powerGap(type) {
   return out.join(', ');
 }
 function computePower() {
+  rebuildPowerCover();
   power.plants = [];
-  let capacity = 0, demand = 0;
+  const required = worldSettings.powerRequired !== false;
+  let capacity = 0, demand = 0, served = 0, unpowered = 0, poles = 0, cables = 0, brokenJobs = false;
+  for (let i = 0; i < N; i++) { if (poleOn[i]) poles++; if (cableOn[i]) cables++; }
   for (const b of buildings.values()) {
+    b.powered = required ? false : true;
+    const mask = required ? powerMaskOf(b) : 0;
+    if (required && mask) b.powered = true;
     const r = POWER_REQ[b.type];
     if (r) {
       const ok = powerReqMet(b.type);
-      if (ok) capacity += r.out;
-      power.plants.push({id: b.id, type: b.type, out: r.out, ok, load: 0});
+      // A plant only produces once a heavy-duty pole stands in reach of it.
+      const wired = (mask & 2) !== 0;
+      if (ok && wired) capacity += r.out;
+      power.plants.push({id: b.id, type: b.type, out: ok && wired ? r.out : 0, ok, wired, load: 0});
     }
     demand += BT[b.type].jobs * 2 + BT[b.type].homes * 1.5 + 4;
+    if (required) {
+      if (b.powered) served += BT[b.type].jobs * 2 + BT[b.type].homes * 1.5 + 4;
+      else unpowered++;
+    }
+    // A workplace that loses the grid loses its workforce; people look for a
+    // powered job again the next morning.
+    if (required && !b.powered && BT[b.type].jobs > 0 && b.workers > 0) { b.workers = 0; brokenJobs = true; }
   }
+  if (brokenJobs) for (const a of agents) {
+    if (!a.job) continue;
+    const j = buildings.get(a.job);
+    if (j && !j.powered) a.job = 0;
+  }
+  if (!required) served = demand;
   power.capacity = capacity;
   power.demand = Math.round(demand);
-  power.served = 0;   // scaffolding: the grid is not wired to anything yet
+  power.served = Math.round(served);
+  power.poles = poles;
+  power.cables = cables;
+  power.towers = towers.size;
+  power.unpowered = unpowered;
 }
 function shoreAdjacent(x, y, w, h) {
   for (let xx = x; xx < x + w; xx++) {
@@ -701,11 +836,14 @@ function mapChanged() {
     if (crossingTile(i)) gates.add(i);
   }
   destCom = []; destPark = []; destWork = []; stations = []; docks = []; airports = []; busStops = []; ports = []; yards = []; hubs = [];
+  // Coverage has to be settled before the work lists are built, so an unpowered
+  // building is never offered to a job seeker.
+  computePower();
   for (const b of buildings.values()) {
     computeAccess(b);
     const d = BT[b.type];
-    if (d.cat === 'com') destCom.push(b);
-    if (d.jobs > 0) destWork.push(b);
+    if (d.cat === 'com' && operates(b)) destCom.push(b);
+    if (d.jobs > 0 && operates(b)) destWork.push(b);
     if (isLeisure(b.type)) destPark.push(b);
     if (b.type === 'metro') stations.push(b);
     if (b.type === 'busstop') busStops.push(b);
@@ -717,7 +855,6 @@ function mapChanged() {
   }
   mergeAccess();
   syncUnits();
-  computePower();
   roadVersion++;
   validateMovers();
   syncMetros();   // two trains per station, wherever the rails happen to run

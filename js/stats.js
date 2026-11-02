@@ -53,7 +53,7 @@ function collectCityStats() {
     built++;
     const d = BT[b.type];
     homes += d.homes || 0;
-    jobSlots += d.jobs || 0;
+    if (operates(b)) jobSlots += d.jobs || 0;
     asleep += b.asleep || 0;
     byCat[d.cat] = (byCat[d.cat] || 0) + 1;
     byType[b.type] = (byType[b.type] || 0) + 1;
@@ -155,6 +155,7 @@ function collectCityStats() {
         ['World', statWorldName()],
         ['Seed', String(worldSeed)],
         ['Difficulty', worldSettings.difficulty],
+        ['Game mode', survivalMode() ? 'Survival' : 'Sandbox'],
         ['Building requirements', worldSettings.placement === 'lenientRoads' ? 'roads can be missing' : 'require everything'],
         ['Day', String(statDay())],
         ['Clock', statClock()],
@@ -295,7 +296,10 @@ function collectCityStats() {
         ['Projected sales tax / day', countText(Math.round(agents.length * ((worldSettings.taxSales || 0) / 100) * 20)) + ' coins'],
         ['Projected income tax / day', countText(Math.round(employed * ((worldSettings.taxIncome || 0) / 100) * 40)) + ' coins'],
         ['Projected tax revenue / day', countText(Math.round(taxesDaily)) + ' coins'],
-        ['Treasury', 'not collected yet'],
+        ['Treasury', survivalMode() ? coinText(finance.coins) + ' coins' : 'unlimited (sandbox)'],
+        ['Tax collected today', countText(Math.round(finance.taxToday)) + ' coins'],
+        ['Tax collected all time', countText(Math.round(finance.taxCollected)) + ' coins'],
+        ['Spent on construction', countText(Math.round(finance.spent)) + ' coins'],
       ],
     },
     {
@@ -328,8 +332,15 @@ function collectCityStats() {
       rows: [
         ['Capacity', countText(power.capacity) + ' MW'],
         ['Demand', countText(power.demand) + ' MW'],
+        ['Supplied', countText(power.served) + ' MW'],
+        ['Buildings without power', countText(power.unpowered)],
+        ['Standard poles', countText(power.poles)],
+        ['Heavy-duty poles', countText(power.towers)],
+        ['Cable tiles', countText(power.cables)],
+        ['Electricity required', worldSettings.powerRequired === false ? 'no' : 'yes'],
         ['Reserve', (power.capacity - power.demand >= 0 ? '+' : '') + countText(power.capacity - power.demand) + ' MW'],
         ['Plants', countText(power.plants.length)],
+        ['Plants on the grid', countText(power.plants.filter(p => p.wired).length)],
         ['Wood plants', countText(plants.woodPlant || 0)],
         ['Coal plants', countText(plants.coalPlant || 0)],
         ['Gas plants', countText(plants.gasPlant || 0)],

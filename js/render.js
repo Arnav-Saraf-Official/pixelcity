@@ -114,6 +114,37 @@ function drawDistricts(f, vx0, vy0, vx1, vy1) {
       if (c) f.drawImage(c, cx * CW * T, cy * CHH * T);
     }
 }
+// Power lines on the surface: wooden poles every so often along a street, and a
+// steel lattice where a heavy-duty pylon stands. Buried cable is drawn by
+// drawUnderground instead.
+function drawPowerSurface(f, vx0, vy0, vx1, vy1) {
+  for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+    const i = ty * MW + tx;
+    if (!poleOn[i]) continue;
+    const x = tx * T, y = ty * T;
+    f.fillStyle = '#22262f'; f.fillRect(x + 4, y + 5, 2, 4);
+    f.fillStyle = '#9aa0ae'; f.fillRect(x + 4, y + 1, 1, 7);
+    f.fillRect(x + 2, y + 2, 5, 1);
+    f.fillStyle = '#ffd75e'; f.fillRect(x + 2, y + 1, 1, 1); f.fillRect(x + 6, y + 1, 1, 1);
+  }
+  for (const d of towers.values()) {
+    if (d.x < vx0 - 1 || d.x > vx1 + 1 || d.y < vy0 - 1 || d.y > vy1 + 1) continue;
+    const x = (d.x - 1) * T, y = (d.y - 1) * T, w = 3 * T - 1;
+    f.fillStyle = '#5c6270';
+    f.fillRect(x + 2, y + 2, 2, w - 2);
+    f.fillRect(x + w - 2, y + 2, 2, w - 2);
+    f.fillRect(x + 4, y + 4, w - 8, 1);
+    f.fillRect(x + 4, y + w - 3, w - 8, 1);
+    f.fillStyle = '#8f95a4';
+    f.fillRect(x + 4, y + 4, 1, w - 7);
+    f.fillRect(x + w - 5, y + 4, 1, w - 7);
+    f.fillRect(x + 2, y + 2, w - 3, 1);
+    f.fillRect(x + 2, y + w - 2, w - 3, 1);
+    f.fillStyle = '#ffd75e';
+    f.fillRect(d.x * T, y + 1, 1, 1);
+    f.fillRect(d.x * T, y + w, 1, 1);
+  }
+}
 function drawWorld(f, sx0, sy0, sx1, sy1) {
   const sw = sx1 - sx0, sh = sy1 - sy0;
   const vx0 = Math.floor(sx0 / T), vy0 = Math.floor(sy0 / T), vx1 = Math.min(MW - 1, Math.floor((sx1 - 1) / T)), vy1 = Math.min(MH - 1, Math.floor((sy1 - 1) / T));
@@ -125,6 +156,7 @@ function drawWorld(f, sx0, sy0, sx1, sy1) {
     if (ch) f.drawImage(ch, cx * CW * T, cy * CHH * T);
     else f.drawImage(miniCv, cx * CW, cy * CHH, CW, CHH, cx * CW * T, cy * CHH * T, CW * T, CHH * T);
   }
+  drawPowerSurface(f, vx0, vy0, vx1, vy1);
   if (overlays.districts && districts.size) drawDistricts(f, vx0, vy0, vx1, vy1);
   const h = (gameMin / 60) % 24, dark = darkness(h);
   const vis = [];
@@ -609,27 +641,52 @@ function drawUnderground(f, sx0, sy0, sx1, sy1) {
     if ((tx * 3 + ty) % 5 === 0) { f.fillStyle = '#123b52'; f.fillRect(tx * T, ty * T + 4, T, 1); }
   }
 
-  for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
-    const i = ty * MW + tx, m = rail[i];
-    if (!m) continue;
-    const n = bits(m);
-    drawRailTile(f, tx * T, ty * T, m, n === 1 ? 'reverse' : n >= 3 ? 'junction' : 'rail');
+  // Buried power cable: a single strand that joins every cable tile it touches.
+  if (underView.power) {
+    for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      const i = ty * MW + tx;
+      if (!cableOn[i]) continue;
+      const x = tx * T, y = ty * T;
+      f.fillStyle = '#b48a24';
+      f.fillRect(x + 4, y + 4, 1, 1);
+      if (tx + 1 < MW && cableOn[i + 1]) f.fillRect(x + 5, y + 4, 4, 1);
+      if (tx > 0 && cableOn[i - 1]) f.fillRect(x, y + 4, 4, 1);
+      if (ty + 1 < MH && cableOn[i + MW]) f.fillRect(x + 4, y + 5, 1, 4);
+      if (ty > 0 && cableOn[i - MW]) f.fillRect(x + 4, y, 1, 4);
+      f.fillStyle = '#ffd75e'; f.fillRect(x + 4, y + 4, 1, 1);
+    }
+    // Ties back to the surface: a pylon and a pole show up as little stubs.
+    for (const d of towers.values()) {
+      if (d.x < vx0 || d.x > vx1 || d.y < vy0 || d.y > vy1) continue;
+      f.fillStyle = '#ffd75e'; f.fillRect(d.x * T + 3, d.y * T + 3, 3, 3);
+    }
+    for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      if (poleOn[ty * MW + tx]) { f.fillStyle = '#9aa0ae'; f.fillRect(tx * T + 4, ty * T + 4, 1, 1); }
+    }
   }
+  if (underView.metro) {
+    for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      const i = ty * MW + tx, m = rail[i];
+      if (!m) continue;
+      const n = bits(m);
+      drawRailTile(f, tx * T, ty * T, m, n === 1 ? 'reverse' : n >= 3 ? 'junction' : 'rail');
+    }
 
-  for (const s of stations) {
-    if (s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
-    drawStationPad(f, s.x * T, s.y * T);
-    // a pip per waiting rider, up to five, so demand is visible at a glance
-    const n = Math.min(5, s.waiting || 0);
-    f.fillStyle = '#9ff0c8';
-    for (let k = 0; k < n; k++) f.fillRect(s.x * T + 1 + k, s.y * T + 8, 1, 1);
-  }
+    for (const s of stations) {
+      if (s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
+      drawStationPad(f, s.x * T, s.y * T);
+      // a pip per waiting rider, up to five, so demand is visible at a glance
+      const n = Math.min(5, s.waiting || 0);
+      f.fillStyle = '#9ff0c8';
+      for (let k = 0; k < n; k++) f.fillRect(s.x * T + 1 + k, s.y * T + 8, 1, 1);
+    }
 
-  for (const m of metros) {
-    const tx = m.x / T, ty = m.y / T;
-    if (tx < vx0 - 1 || tx > vx1 + 1 || ty < vy0 - 1 || ty > vy1 + 1) continue;
-    const hz = m.d === 2 || m.d === 4;
-    drawMetro(f, Math.round(m.x - (hz ? 3.5 : 1.5)), Math.round(m.y - (hz ? 1.5 : 3.5)), hz);
+    for (const m of metros) {
+      const tx = m.x / T, ty = m.y / T;
+      if (tx < vx0 - 1 || tx > vx1 + 1 || ty < vy0 - 1 || ty > vy1 + 1) continue;
+      const hz = m.d === 2 || m.d === 4;
+      drawMetro(f, Math.round(m.x - (hz ? 3.5 : 1.5)), Math.round(m.y - (hz ? 1.5 : 3.5)), hz);
+    }
   }
   // the placement ghost still works down here, so you can see where a station lands
   drawPreview(f);

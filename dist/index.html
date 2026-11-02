@@ -36,6 +36,12 @@ textarea{width:100%;resize:vertical;font-size:15px;line-height:1.1;word-break:br
 .material-row{display:flex;gap:4px;align-items:center;max-width:100%;overflow:hidden;flex-basis:100%;padding-left:4px}
 .material-chip{font-size:16px;line-height:1;background:var(--ink);border:1px solid var(--line);padding:1px 4px;color:var(--hi);white-space:nowrap;font-variant-numeric:tabular-nums}
 .grow{flex:1}
+.card .price{color:var(--hi);font-size:15px;line-height:1;white-space:nowrap}
+.under-layers{position:relative;display:flex;align-items:center}
+.under-layers>button{font-size:19px;padding:2px 9px}
+.under-menu{position:absolute;top:calc(100% + 6px);right:0;display:flex;flex-direction:column;gap:4px;padding:6px 8px;background:var(--panel);border:2px solid var(--edge);box-shadow:0 0 0 2px #070910,4px 4px 0 2px rgba(0,0,0,.45);z-index:12;white-space:nowrap}
+.under-menu label{display:flex;align-items:center;gap:6px;font-size:18px;color:var(--txt);cursor:pointer}
+.under-menu input{accent-color:var(--hi)}
 #sun{width:18px;height:18px;image-rendering:pixelated}
 #menu{position:fixed;top:64px;right:calc(10px + var(--sr));padding:8px;display:flex;flex-direction:column;gap:6px;z-index:9;min-width:210px}
 #side{position:fixed;left:calc(10px + var(--sl));top:70px;width:250px;padding:8px;z-index:4}
@@ -251,17 +257,24 @@ body.menu-screen #top,body.menu-screen #taxBtn,body.menu-screen #menu,body.menu-
 .sound-row label{display:flex;justify-content:space-between;align-items:baseline;color:var(--dim)}
 .sound-row label b{color:var(--hi);font-weight:normal;font-variant-numeric:tabular-nums}
 #soundDlg input[type=range]{width:100%;accent-color:var(--hi)}
-.sound-toggle{display:flex;align-items:center;gap:8px;color:var(--hi);border-top:2px solid var(--line);padding-top:8px;cursor:pointer}
+.sound-toggle{display:flex;align-items:center;gap:8px;color:var(--hi);cursor:pointer}
 .sound-toggle input{width:18px;height:18px;accent-color:var(--hi);flex:none}
+.dlg section h4{margin:0;font-weight:normal;color:var(--dim);font-size:18px;letter-spacing:1px}
 #fxLevels{display:flex;flex-direction:column;gap:6px;border-top:2px solid var(--line);padding-top:8px}
 #fxLevels.hidden{display:none}
-/* Developer tick tools: a small panel above the tool bar, only while a game runs. */
-.dev-panel{position:fixed;left:10px;bottom:calc(10px + var(--sb,0px));display:flex;align-items:center;gap:6px;padding:5px 7px;z-index:6;font-size:17px}
-.dev-panel b{color:var(--hi);font-weight:normal;letter-spacing:1px}
-.dev-panel label{color:var(--dim)}
-.dev-panel input{width:64px;font:inherit;font-size:17px;background:var(--ink);color:var(--hi);border:2px solid var(--edge);padding:1px 4px}
-.dev-panel.hidden{display:none}
-body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:none!important}
+/* Developer tick tools live in the top bar, beside the menu button. */
+.dev-tools{display:flex;align-items:center;gap:5px;padding:0 4px;border-left:2px solid var(--line);border-right:2px solid var(--line)}
+.dev-tools b{color:var(--hi);font-weight:normal;letter-spacing:1px}
+.dev-tools label{color:var(--dim);font-size:16px}
+.dev-tools input{width:62px;font:inherit;font-size:16px;background:var(--ink);color:var(--hi);border:2px solid var(--edge);padding:1px 4px}
+.dev-tools.hidden{display:none}
+/* Compact HUD: keep the clock, speed, menu and the collapse button. */
+body.hud-compact .hud-extra{display:none!important}
+body.hud-compact #top{flex-wrap:wrap}
+/* Custom pointer used while the mouse is locked to a fullscreen game. */
+#pxCursor{position:fixed;left:0;top:0;z-index:60;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 1px 0 #0008)}
+body.pointer-locked #view{cursor:none!important}
+body.pointer-locked #pxCursor:not(.hidden){display:block}
 
 /* City statistics: compact summary dialog and the full-screen record. */
 #statsBtn{padding:4px 10px;border:2px solid var(--edge);background:var(--panel2);color:var(--hi);font:inherit;font-size:18px}
@@ -286,17 +299,17 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
 <div id="top" class="panel">
   <div class="brand">PIXEL<span>CITY</span></div>
   <div class="chip"><canvas id="sun" width="9" height="9"></canvas><span id="clockT">06:00</span><b id="dayT">Day 1</b></div>
-  <button id="mapChip" class="chip" title="Region view: every district"><b>Region</b><span id="mapName">Mainland</span></button>
-  <button id="fireMapBtn" class="chip hidden" title="Show the locations of all active fires"><b>Fires</b><span id="fireCount">0</span></button>
+  <button id="mapChip" class="chip hud-extra" title="Region view: every district"><b>Region</b><span id="mapName">Mainland</span></button>
+  <button id="fireMapBtn" class="chip hidden hud-extra" title="Show the locations of all active fires"><b>Fires</b><span id="fireCount">0</span></button>
   <div class="seg" id="speeds">
     <button data-s="0" title="Pause (P)">❚❚</button>
     <button data-s="1" class="on" title="Normal (1): 20 ticks/s">▶</button>
     <button data-s="2" title="Fast (2): 480 ticks/s">▶▶</button>
     <button data-s="3" title="Very fast (3): 720 ticks/s">▶▶▶</button>
   </div>
-  <button id="musicChip" class="chip" title="Background music: Eric Skiff's Resistor Anthems">♪ <span id="musicState">Music on</span></button>
-  <button id="sfxChip" class="chip" title="City sounds: weather, traffic and aircraft">FX <span id="sfxState">on</span></button>
-  <div class="stats">
+  <button id="musicChip" class="chip hud-extra" title="Background music: Eric Skiff's Resistor Anthems">♪ <span id="musicState">Music on</span></button>
+  <button id="sfxChip" class="chip hud-extra" title="City sounds: weather, traffic and aircraft">FX <span id="sfxState">on</span></button>
+  <div class="stats hud-extra">
     <div class="chip"><b>Pop</b><span id="sPop">0</span></div>
     <div class="chip"><b>Jobs</b><span id="sJobs">0</span></div>
     <div class="chip"><b>Cars</b><span id="sCars">0</span></div>
@@ -304,10 +317,11 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
     <div class="chip"><b>Avg trip</b><span id="sTrip">-</span></div>
     <div class="chip"><b>Weather</b><span id="sWx">Sunny</span></div>
     <div class="chip"><b>Power</b><span id="sPow">0/0</span></div>
+    <div class="chip hidden" id="coinChip"><b>Coins</b><span id="sCoins">0</span></div>
   </div>
-  <div id="materials" class="material-row" aria-label="Generated material inventory"></div>
+  <div id="materials" class="material-row hud-extra" aria-label="Generated material inventory"></div>
   <div class="grow"></div>
-  <div class="seg" id="overlays">
+  <div class="seg hud-extra" id="overlays">
     <button data-o="heat" title="Congestion map (V)">Congestion</button>
     <button data-o="mood" class="on" title="Resident moods over homes (M)">Moods</button>
     <button data-o="occ" title="Building occupancy (C)">Occupancy</button>
@@ -316,11 +330,23 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
     <button data-o="underground" title="Metro tunnels, junctions and reversing blocks (N)">Underground</button>
     <button data-o="districts" class="on" title="Show district paint (D)">Districts</button>
     <button data-o="weather" class="on" title="Weather (W)">Weather</button>
-    <button data-o="power" disabled title="The electricity grid is scaffolding only">Electricity</button>
   </div>
-  <button id="statsBtn" title="City statistics">Stats</button>
-  <button id="taxBtn" title="Set future sales and income tax policy">Tax</button>
+  <div id="underLayers" class="under-layers hidden">
+    <button id="underLayersBtn" title="Choose what the Underground view shows">Layers ▾</button>
+    <div id="underLayersMenu" class="under-menu hidden">
+      <label><input type="checkbox" id="underMetro" checked> Metro</label>
+      <label><input type="checkbox" id="underPower" checked> Electricity</label>
+    </div>
+  </div>
+  <button id="statsBtn" class="hud-extra" title="City statistics">Stats</button>
+  <button id="taxBtn" class="hud-extra" title="Set future sales and income tax policy">Tax</button>
+  <div id="devTools" class="dev-tools hidden" aria-label="Developer tools">
+    <button id="devTick" title="Advance the simulation by exactly one tick">Tick +1</button>
+    <label for="devTps">TPS</label>
+    <input id="devTps" type="number" min="0" max="5000" step="1" value="20" inputmode="numeric">
+  </div>
   <button id="menuBtn" title="Menu">☰</button>
+  <button id="hudToggle" class="chip" title="Collapse the HUD">⇱</button>
 </div>
 
 <div id="menu" class="panel hidden">
@@ -328,7 +354,7 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
   <button data-m="file">Save as file (.save)</button>
   <button data-m="newWorld">New world…</button>
   <button data-m="worlds">Load / manage worlds…</button>
-  <button data-m="sound">Sound…</button>
+  <button data-m="settings">Settings…</button>
   <button data-m="start">Main menu</button>
   <button data-m="clearmap">Clear this district</button>
   <button data-m="help">How to play</button>
@@ -373,12 +399,6 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
   <button id="zFit" title="Whole district (Z)">District</button>
   <button id="zRegion" title="Every district in the region">Region</button>
 </div>
-<div id="devPanel" class="panel dev-panel hidden" aria-label="Developer tools">
-  <b>DEV</b>
-  <button id="devTick" title="Advance the simulation by exactly one tick">Tick +1</button>
-  <label for="devTps">TPS</label>
-  <input id="devTps" type="number" min="0" max="5000" step="1" value="20" inputmode="numeric">
-</div>
 <div id="regionHint" class="panel">REGION · click a district to build in it · Esc or + to go back</div>
 <div id="fireMapPanel" class="panel"><b>ACTIVE FIRES</b><span id="fireMapCount">No active fires</span><button id="fireMapClose">Back to city</button></div>
 
@@ -398,6 +418,7 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
 <div id="tip" class="panel hidden"></div>
 <div id="hover" class="hidden"></div>
 <div id="toasts"></div>
+<canvas id="pxCursor" class="hidden" width="13" height="13" aria-hidden="true"></canvas>
 
 <div id="saveDlg" class="panel dlg hidden" role="dialog" aria-label="Save and share">
   <div class="dlgHead"><h3>Save &amp; share</h3><button id="saveClose" title="Close">✕</button></div>
@@ -451,9 +472,8 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
     <input type="range" id="volWeather" min="0" max="100" step="1" value="75" aria-label="Weather sound volume">
   </div>
   <p class="note">Vehicles covers cars, buses, trucks, trains and aircraft: engines, horns, rail joints and brakes. Sounds fade as they leave the view. Weather is rain, wind and thunder.</p>
-  <label class="sound-toggle"><input type="checkbox" id="soundDev"> <span>Developer mode</span></label>
   <div id="fxLevels" class="hidden">
-    <p class="note">Per-effect levels. Set one to 0 to mute it while debugging something else.</p>
+    <p class="note">Per-effect levels (Developer mode). Set one to 0 to mute it while debugging something else.</p>
     <div class="sound-row">
       <label for="volCar"><span>Cars</span><b id="volCarVal">100%</b></label>
       <input type="range" id="volCar" min="0" max="100" step="1" value="100" aria-label="Car volume">
@@ -491,9 +511,11 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
   <ul>
     <li><b>Roads:</b> drag to draw streets (with sidewalks), country roads (none), highways or one-ways. Lay highways side by side to make them as wide as you like: half the rows run each way. Roads across water become bridges. Add <b>traffic lights</b> and <b>overpasses</b> at busy crossings.</li>
     <li><b>Buildings</b> need a road next to them. Click to place, or drag to paint rows of houses. Docks go on a shore, half over the water.</li>
+    <li><b>Survival:</b> tax revenue collected every city hour is the only money you get. Every road tile, building, pole and demolition has a price shown in the palette and the Tooltip; the treasury sits in the top bar. You start with 6,000 coins and 8% sales / 10% income tax, both adjustable under <b>Tax</b>.</li>
     <li><b>Parking:</b> offices and shops have fewer spaces than visitors. Full lots send drivers circling to a Parking Lot or Garage, or home unhappy.</li>
     <li><b>Walking:</b> sidewalks, footpaths, plazas and parks let people walk short trips. <b>Metro stations</b> take longer trips off the road, but a station is only useful once you draw <b>Metro Rails</b> (Metro tab) between it and another station.</li>
     <li><b>Freight:</b> farms, quarries, fisheries and rigs load their goods onto <b>trucks</b> at the kerb. Draw surface <b>Freight Track</b> (Transit tab, <kbd>I</kbd>) between <b>Train Yards</b>; each train carries 12-18 cars in runs of three, mixing passengers, materials, liquids and gas. Trains plan multi-stop tours between up to three yards, and a <b>Freight Line</b> tool gives chosen yards a dedicated loop. Track is split into signal blocks; a block turns red while a train holds the leg, and no two trains can occupy the same block. <b>Rail Signal</b> (<kbd>E</kbd>) adds a block boundary by hand. <b>Cargo Ports</b> send ships to other ports and islands, and <b>Distribution Terminals</b> sort truck cargo onto trains and quays. <b>Two-Way Track</b> lays a wide pair of lanes so trains pass each other without fusing into loops. Wherever track crosses a street a <b>crossing gate</b> appears automatically. Oil and gas buildings need a train yard or a warehouse within 5 blocks: trucks haul from the site to a warehouse, and the warehouse loads the trains.</li>
+    <li><b>Electricity:</b> buildings keep standing without power, but they only offer jobs, produce goods and take deliveries when connected. A <b>Power Pole</b> (one tile, fine on streets) reaches 5 blocks, a <b>Heavy-Duty Pole</b> (3×3) reaches 10, and <b>Underground Cable</b> reaches 3 tiles. Power plants only start producing once a heavy-duty pole stands within 10 blocks. Turn on <b>Underground</b> and use its <b>Layers</b> menu to see metro and electricity separately. The requirement can be switched off in Settings.</li>
     <li><b>Services &amp; health:</b> every five minutes, each nearby building has a 25% chance of catching fire from a burning building. After 30 minutes, its building turns charred and stops functioning until bulldozed. Rain and thunderstorms have a 4% chance per fire each world minute to put it out. Use the <b>Fires</b> button to see every active fire on a fire-only region map; click a marker to jump to it. Illness keeps workers home and makes their households travel less; billboards can promote or demote health nearby.</li>
     <li><b>Region:</b> nine connected districts, all simulated at once. Zoom out past a whole district to see them all, then click one to build there. Cars, boats and planes travel across all of them.</li>
     <li>Turn on <b>Congestion</b> to see jams as a green-to-red gradient. <b>Underground</b> strips the surface away and shows the metro network: rails, junction blocks where lines meet, reversing blocks where a train can turn back, and the trains themselves. <b>Save &amp; share</b> in the menu makes a save file or a share code.</li>
@@ -503,6 +525,36 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
   <kbd>Q</kbd> inspect · <kbd>B</kbd> bulldoze · <kbd>R</kbd> street · <kbd>K</kbd> country road · <kbd>J</kbd> sidewalks · <kbd>O</kbd> one-way · <kbd>H</kbd> highway · <kbd>U</kbd> overpass · <kbd>L</kbd> light · <kbd>F</kbd> footpath · <kbd>T</kbd> metro rails · <kbd>I</kbd> freight track · <kbd>E</kbd> rail signal · <kbd>V</kbd> congestion · <kbd>M</kbd> moods · <kbd>N</kbd> underground · <kbd>Y</kbd> sky</p>
   <p class="note">Music: “Resistor Anthems” by Eric Skiff, used under CC BY 3.0 · EricSkiff.com. City sounds are generated live and follow the weather and what is on screen.</p>
   <div class="btns"><button id="helpClose" class="on">Start building</button></div>
+</div>
+
+<div id="settingsDlg" class="panel dlg hidden" role="dialog" aria-label="Settings">
+  <div class="dlgHead"><h3>Settings</h3><button id="settingsClose" title="Close">✕</button></div>
+  <section>
+    <h4>TERRAIN</h4>
+    <label class="sound-toggle"><input type="checkbox" id="settingsSmoothBlend"> <span>Smooth biome blend</span></label>
+    <p class="note">Fades one biome's colours into the next pixel by pixel, on top of both dither layers, so borders read as a soft gradient. The blend stays partial, so the ordered speckle still shows through.</p>
+    <label class="sound-toggle"><input type="checkbox" id="settingsBiomeBorders"> <span>Biome borders</span></label>
+    <p class="note">Draws a bold black line along every seam between two biomes to separate them. Roads, trees and buildings still draw over the line.</p>
+  </section>
+  <section>
+    <h4>SOUND</h4>
+    <label class="sound-toggle"><input type="checkbox" id="settingsMusic" checked> <span>Background music</span></label>
+    <label class="sound-toggle"><input type="checkbox" id="settingsSfx" checked> <span>City sounds</span></label>
+    <label class="sound-toggle"><input type="checkbox" id="settingsPauseSounds" checked> <span>Pause city sounds while the game is paused</span></label>
+    <div class="btns"><button id="settingsSound">Volume &amp; effects…</button></div>
+  </section>
+  <section>
+    <h4>GAME</h4>
+    <label class="sound-toggle"><input type="checkbox" id="settingsPowerNeed" checked> <span>Buildings need electricity to operate</span></label>
+    <p class="note">When on, a building still stands but stops offering jobs, producing goods and taking deliveries until a power pole, heavy-duty pole or buried cable reaches it. Power plants only run once a heavy-duty pole is within 10 blocks.</p>
+    <label class="sound-toggle"><input type="checkbox" id="settingsDev"> <span>Developer mode</span></label>
+    <p class="note">Adds tick tools to the top bar and per-effect sound levels to the volume dialog.</p>
+  </section>
+  <section>
+    <h4>DISPLAY</h4>
+    <div class="btns"><button id="settingsFullscreen">Toggle fullscreen</button></div>
+    <p class="note">Fullscreen locks the mouse inside the window, so moving the cursor to an edge cannot drift the view or click outside the city. Press Esc to release it.</p>
+  </section>
 </div>
 
 <div id="startScreen" class="start-screen">
@@ -526,7 +578,7 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
       <div class="world-preview-label">RECENTLY PLAYED</div>
       <div class="preview-divider"></div>
       <div id="recentWorlds" class="recent-worlds" aria-live="polite"></div>
-      <button id="startSettings" class="menu-secondary settings-button" type="button" disabled aria-disabled="true">Settings <span>IN DEVELOPMENT</span></button>
+      <button id="startSettings" class="menu-secondary settings-button" type="button">Settings</button>
     </aside>
   </main>
   <footer class="menu-footer"><span>PIXELCITY <b>·</b> SANDBOX CITY BUILDER</span><span>TAKE YOUR TIME. THE CITY WILL WAIT.</span></footer>
@@ -553,8 +605,8 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
               <button type="button" class="option-card selected" aria-pressed="true" data-mode-choice="sandbox">
                 <span class="option-icon" aria-hidden="true">▦</span><b>Sandbox</b><small>Build freely. Your city, your rules.</small><span class="option-check" aria-hidden="true">✓</span>
               </button>
-              <button type="button" class="option-card disabled-option" disabled title="Survival mode is still in development">
-                <span class="option-icon" aria-hidden="true">◷</span><b>Survival</b><small>Balance resources and grow carefully.</small><span class="coming-soon">IN DEVELOPMENT</span>
+              <button type="button" class="option-card" aria-pressed="false" data-mode-choice="survival">
+                <span class="option-icon" aria-hidden="true">◷</span><b>Survival</b><small>Build and bulldoze with tax revenue. Every project has a price.</small><span class="option-check" aria-hidden="true">✓</span>
               </button>
             </div>
           </section>
@@ -601,7 +653,7 @@ body.menu-screen #devPanel,body.firemap #devPanel,body.region #devPanel{display:
 
 <div id="taxDlg" class="panel dlg hidden" role="dialog" aria-labelledby="taxTitle">
   <div class="dlgHead"><h3 id="taxTitle">Tax policy</h3><button id="taxClose" title="Close">✕</button></div>
-  <p class="note">Saved as policy foundations; collection will be connected to the future economy system.</p>
+  <p class="note" id="taxNote">Tax revenue is collected every city hour.</p>
   <label for="taxSales">Sales tax <span id="taxSalesValue">0%</span></label><input id="taxSales" type="range" min="0" max="30" step="1" value="0">
   <label for="taxIncome">Income tax <span id="taxIncomeValue">0%</span></label><input id="taxIncome" type="range" min="0" max="50" step="1" value="0">
 </div>
@@ -681,7 +733,7 @@ const TPS_BASE = 20;                        // ticks per real second: the normal
 // Terrain generation version. A save records the version it was built with, so
 // a world made before a change to the generators keeps the exact coastline,
 // biome map and tree cover it was created with.
-const GEN_VERSION = 2;
+const GEN_VERSION = 3;
 const TPS_STEPS = [0, TPS_BASE, 480, 720];  // pause, 1×, 2×, 3×
 const MAX_TICKS_PER_FRAME = 32;             // catch-up cap, so a stalled frame cannot spiral
 const TRAIN_RIDE_GAP_MIN = 30;              // world minutes between one train ride and the next
@@ -704,11 +756,33 @@ const gasField = new Float32Array(N);   // 0..1, x5-10 under rock
 const resources = {oil: 0, gas: 0, timber: 0, stone: 0, ore: 0, coal: 0, concrete: 0, steel: 0, produce: 0, fish: 0, goods: 0};
 const DIFFICULTIES = ['ideal', 'easy', 'normal', 'hard', 'insane'];
 const PLACEMENT_POLICIES = ['requireEverything', 'lenientRoads'];
-let worldSettings = {difficulty: 'normal', placement: 'requireEverything', taxSales: 0, taxIncome: 0};
+let worldSettings = {difficulty: 'normal', placement: 'requireEverything', taxSales: 0, taxIncome: 0, powerRequired: true, mode: 'sandbox'};
+// Survival: taxes are the only income, and every build and every bulldoze is
+// paid for out of the treasury. Sandbox keeps the old free-build rules.
+const SURVIVAL_START_COINS = 6000;
+const SURVIVAL_TAX = {sales: 8, income: 10};
+const finance = {coins: 0, earned: 0, spent: 0, taxCollected: 0, taxToday: 0, day: 0};
+const survivalMode = () => worldSettings.mode === 'survival';
+const coinText = n => Math.max(0, Math.floor(n)).toLocaleString();
+function resetFinance(start) {
+  finance.coins = start || 0; finance.earned = 0; finance.spent = 0;
+  finance.taxCollected = 0; finance.taxToday = 0; finance.day = 0;
+}
+function canAfford(n) { return !survivalMode() || finance.coins >= n; }
+function spendCoins(n) {
+  if (!survivalMode() || n <= 0) return true;
+  if (finance.coins < n) return false;
+  finance.coins -= n; finance.spent += n; return true;
+}
+function earnCoins(n) {
+  if (!survivalMode() || n <= 0) return 0;
+  finance.coins += n; finance.earned += n; return n;
+}
 const RESOURCE_NAMES = {produce:'Food', fish:'Fish', stone:'Stone', ore:'Ore', timber:'Wood', oil:'Oil', gas:'Gas', coal:'Coal', concrete:'Concrete', steel:'Steel'};
-// Electricity scaffolding: plants, requirements and a grid that is measured but
-// deliberately not wired up yet. Nothing in the simulation draws from it.
-const power = {plants: [], capacity: 0, demand: 0, served: 0, enabled: false};
+// Electricity: plants, the lines the player draws and the buildings they reach.
+// A building always stands; whether it offers jobs and moves goods depends on
+// grid coverage (and on the world setting that turns the requirement off).
+const power = {plants: [], capacity: 0, demand: 0, served: 0, poles: 0, towers: 0, cables: 0, unpowered: 0};
 const POWER_REQ = {
   woodPlant:   {quarry: 0, mine: 0, labs: 0, gas: 0, out: 60},
   coalPlant:   {quarry: 0, mine: 1, labs: 1, gas: 0, out: 180},
@@ -717,6 +791,10 @@ const POWER_REQ = {
   solarPlant:  {quarry: 2, mine: 0, labs: 3, gas: 0, out: 240},
   nuclearPlant:{quarry: 2, mine: 2, labs: 5, gas: 0, out: 1200},
 };
+// Reach of each kind of grid hardware, in blocks, and the coverage field it
+// paints (bit 1 standard pole, bit 2 heavy-duty pole, bit 4 cable).
+const POWER_GRID = {pole: 5, tower: 10, cable: 3};
+const powerCover = new Uint8Array(N);
 // Hand-drawn districts. The layer stores a district id per tile; the map holds
 // the name and colour, and (later) whatever policies a district carries.
 const districtLayer = new Int32Array(N);
@@ -736,6 +814,11 @@ const deg = new Uint8Array(N);
 const cmask = new Uint8Array(N);    // which neighbors a road tile connects to
 const autoOw = new Uint8Array(N);   // direction of a carriageway in a two-lane highway
 const railOn = new Uint8Array(N);   // underground metro rails the player has drawn
+const poleOn = new Uint8Array(N);   // standard electrical poles, one tile each
+const cableOn = new Uint8Array(N);  // buried power cables, seen in the underground layer
+const towerAt = new Int32Array(N).fill(-1); // heavy-duty 3x3 footprint -> centre tile
+const towers = new Map();           // heavy-duty centre tile -> {x, y}
+const underView = {metro: true, power: true};   // what the underground layer shows
 const rail = new Uint8Array(N);     // their connection mask, derived from railOn on every edit
 const trackOn = new Uint8Array(N);  // surface freight tracks the player has drawn
 const track = new Uint8Array(N);    // their connection mask, derived from trackOn on every edit
@@ -823,6 +906,47 @@ const BT = {
 };
 const CATLABEL = {res: 'Residential', com: 'Commercial', work: 'Workplace', civic: 'Civic', lot: 'Parking', ped: 'Walk & transit', world: 'World'};
 const hasType = t => typeof t === 'string' && Object.prototype.hasOwnProperty.call(BT, t);
+// Prices, in coins. Every building has one; infrastructure is priced per tile
+// or, for point tools such as lights and overpasses, per action.
+const BUILD_PRICE = {
+  house: 450, apartment: 2200, tower: 6500, farmhouse: 350,
+  shop: 700, market: 1800, mall: 5200,
+  office: 2400, hq: 7500, factory: 3200, warehouse: 2800, dock: 3000,
+  farm: 1400, orchard: 1100, greenhouse: 900, loggingCamp: 1200,
+  school: 3500, hospital: 9000, airport: 22000,
+  park: 600, metro: 2600, busstop: 350, parking: 500, garage: 1200,
+  fishery: 1500, seafoodMarket: 1200, seafoodPlant: 2600,
+  oilRig: 3800, gasWell: 3200, quarry: 3000, mine: 3400,
+  fireStation: 4000, policeStation: 3200, researchLab: 5000,
+  woodPlant: 3000, coalPlant: 5200, gasPlant: 6000, hydroPlant: 8000, solarPlant: 7000, nuclearPlant: 25000,
+  port: 9000, riverWharf: 3200, boardwalk: 900, aquarium: 6000, ferrisWheel: 2400,
+  distribution: 6500, railyard: 7000, billboard: 800,
+  platformConcrete: 300, platformSteel: 650, platformDirt: 180,
+  platformConcrete2: 1100, platformSteel2: 2400, platformDirt2: 650,
+};
+const TOOL_PRICE = {
+  road: {unit: 18}, country: {unit: 12}, highway: {unit: 30}, oneway: {unit: 18}, sidewalk: {unit: 4},
+  path: {unit: 8}, plaza: {unit: 10}, rail: {unit: 55}, cable: {unit: 30},
+  track: {unit: 40}, track2: {unit: 80}, water: {unit: 12}, land: {unit: 12},
+  light: {flat: 160}, overpass: {flat: 700}, signal: {flat: 70}, gate: {flat: 130},
+  pole: {flat: 140}, tower: {flat: 900}, bulldoze: {unit: 8},
+};
+const DEMOLISH_TILE = 8;
+const buildPrice = type => BUILD_PRICE[type] ?? (BT[type] ? BT[type].w * BT[type].h * 350 : 0);
+const demolishBuildingPrice = b => b ? Math.max(60, Math.round(buildPrice(b.type) * 0.1)) : 0;
+function toolPrice(id) {
+  if (id.startsWith('b:')) return buildPrice(id.slice(2));
+  const t = TOOL_PRICE[id];
+  return t ? (t.flat ?? t.unit ?? 0) : 0;
+}
+function priceLabel(id) {
+  if (!survivalMode()) return '';
+  if (id.startsWith('b:')) return `${buildPrice(id.slice(2))} coins`;
+  const t = TOOL_PRICE[id];
+  if (!t) return '';
+  if (t.unit) return `${t.unit} coins/tile`;
+  return t.flat ? `${t.flat} coins` : '';
+}
 
 const buildings = new Map();
 const charredBuildings = new Map();
@@ -844,6 +968,9 @@ const overlays = {heat: false, mood: true, occ: false, grid: false, sky: true, u
   districts: true, weather: true, power: false};
 
 const B = id => buildings.get(id) || charredBuildings.get(id);
+// A building with no grid connection keeps standing but stops offering jobs and
+// producing or accepting cargo. With the requirement switched off it all works.
+function operates(b) { return !worldSettings.powerRequired || !!b.powered; }
 const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
 const isRoad = i => tile[i] === 1 || tile[i] === 2;
 const bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1);
@@ -979,12 +1106,17 @@ function genTerrainInto(seed, wArr, tArr, ver = GEN_VERSION) {
       // Desert mirrors the snow line: the same broad field, read from the warm
       // end of the map. Mountains still win where rock is strongest, so a range
       // running through the south stays rock instead of being forced to sand.
-      const heat = t * 0.95 + (vnoise(x / 74, y / 74, seed + 10) - 0.5) * 0.18;
+      // From version 3 the heat field leans harder on latitude and the dry
+      // threshold is lower, so desert gathers in the south instead of being
+      // scattered evenly through the map.
+      const heat = ver >= 3
+        ? t * 1.02 + (vnoise(x / 74, y / 74, seed + 10) - 0.5) * 0.15
+        : t * 0.95 + (vnoise(x / 74, y / 74, seed + 10) - 0.5) * 0.18;
       if (cold > 0.68) b = 4;
       else if (rock > 0.6) b = 5;
-      else if (heat > 0.66) b = 3;
+      else if (heat > (ver >= 3 ? 0.64 : 0.66)) b = 3;
       else if (moist > 0.6) b = 2;
-      else if (moist < 0.36) b = 3;
+      else if (moist < (ver >= 3 ? 0.33 : 0.36)) b = 3;
     } else {
       if (cold > 0.68) b = 4;
       else if (rock > 0.63) b = 5;
@@ -1145,6 +1277,25 @@ function genTerrainInto(seed, wArr, tArr, ver = GEN_VERSION) {
       let best = 1;
       for (let b = 2; b <= 5; b++) if (cnt[b] > cnt[best]) best = b;
       if (cnt[best] >= 6) biome[i] = best;
+    }
+  }
+  // From version 3 desert and snow never share an edge, even diagonally: where
+  // the warm and cold fields meet, the desert side becomes a thawed plains
+  // strip. It reads as a transition belt instead of a hard temperature seam.
+  if (ver >= 3) {
+    const before = biome.slice();
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const i = y * MW + x;
+      if (wArr[i] || before[i] !== 3) continue;
+      let touchesSnow = false;
+      for (let dy = -1; dy <= 1 && !touchesSnow; dy++) for (let dx = -1; dx <= 1 && !touchesSnow; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+        const j = ny * MW + nx;
+        if (!wArr[j] && before[j] === 4) touchesSnow = true;
+      }
+      if (touchesSnow) biome[i] = 1;
     }
   }
   // Jungle only reaches desert across a belt of plains (or a river). From
@@ -2780,6 +2931,39 @@ function markDirty(ax, ay, bx, by) {
   updateMini(Math.max(0, x0 - 3), Math.max(0, y0 - 3), Math.min(MW - 1, x1 + 3), Math.min(MH - 1, y1 + 3));
 }
 function markAllDirty() { chunks.clear(); updateMini(0, 0, MW - 1, MH - 1); }
+// Display-only terrain options. They are preferences for this device, not part
+// of the world: they change how the ground is painted and nothing else, so they
+// live in localStorage instead of the save.
+const VIEW_KEY = SAVE_KEY + '.view';
+const viewSettings = {smoothBlend: false, biomeBorders: false};
+function viewLoad() {
+  try {
+    const s = JSON.parse(localStorage.getItem(VIEW_KEY));
+    if (!s || typeof s !== 'object') return;
+    viewSettings.smoothBlend = s.smoothBlend === true;
+    viewSettings.biomeBorders = s.biomeBorders === true;
+  } catch (e) { /* defaults */ }
+}
+function viewSave() {
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(viewSettings)); } catch (e) { /* private mode */ }
+}
+// A chunk bakes the terrain paint, so both options need every chunk redrawn.
+function setViewSetting(key, on) {
+  if (!(key in viewSettings)) return;
+  viewSettings[key] = !!on;
+  viewSave();
+  markAllDirty();
+}
+function syncViewSettingsUI() {
+  const a = document.getElementById('settingsSmoothBlend'), b = document.getElementById('settingsBiomeBorders');
+  if (a) a.checked = viewSettings.smoothBlend;
+  if (b) b.checked = viewSettings.biomeBorders;
+}
+for (const [id, key] of [['settingsSmoothBlend', 'smoothBlend'], ['settingsBiomeBorders', 'biomeBorders']]) {
+  const el = document.getElementById(id);
+  if (el) el.onchange = () => setViewSetting(key, el.checked);
+}
+viewLoad();
 const markTiles = tiles => { if (!tiles.length) return; let x0 = MW, y0 = MH, x1 = 0, y1 = 0; for (const i of tiles) { const x = i % MW, y = i / MW | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } markDirty(x0, y0, x1, y1); };
 function getChunk(cx, cy) {
   const k = cy * NCX + cx;
@@ -2813,6 +2997,18 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // biomes around it picks one consistently (and the starting point is hashed).
 const DIR8X = [1, 1, 0, -1, -1, -1, 0, 1];
 const DIR8Y = [0, 1, 1, 1, 0, -1, -1, -1];
+// Optional smooth blend on top of both dither layers. Each pixel keeps its
+// dithered palette colour, then takes a share of the matching colour from the
+// biome across the border. The share falls off with distance, so the seam reads
+// as a gradient while the speckle underneath still shows through.
+const SMOOTH_SHARE = new Uint16Array(8);
+for (let k = 0; k < SMOOTH_SHARE.length; k++) SMOOTH_SHARE[k] = Math.round(140 * Math.max(0, 5 - k) / 5);
+// Weighted mix of two packed RGBA colours, t in 0..256 (256 is all `b`).
+function mixPacked(a, b, t) {
+  const rb = (((a & 0xff00ff) * (256 - t) + (b & 0xff00ff) * t) >> 8) & 0xff00ff;
+  const g = ((((a >>> 8) & 0xff) * (256 - t) + ((b >>> 8) & 0xff) * t) >> 8) & 0xff;
+  return (rb | (g << 8) | 0xff000000) >>> 0;
+}
 
 // Which biome a tile's ground looks like. Called for the chunk and a one-tile
 // ring, so the pixel stitcher can compare against neighbouring *looks* rather
@@ -2877,6 +3073,7 @@ function buildChunk(cx, cy) {
   const hb = new Int32Array(ph);
   for (let yy = 0; yy < ph; yy++) hb[yy] = (ty0 * T + yy) * 668265263 + 7 * 1442695041;
   const bdH = new Int32Array(T), palH = new Array(T);
+  const smooth = viewSettings.smoothBlend, borders = viewSettings.biomeBorders;
   // Column index into the 4x4 dither pattern, shared by every row of the chunk.
   const dhx = new Uint8Array(pw);
   for (let xx = 0; xx < pw; xx++) dhx[xx] = (tx0 * T + xx) & 3;
@@ -2927,6 +3124,8 @@ function buildChunk(cx, cy) {
       // identical everywhere along a border.
       const bi = effB[effIdx(tx, ty)], pal = PAL_RGB[bi] || PAL_RGB[1];
       const band = 2 + ((hash(tx >> 1, ty >> 1, 0x9e3779b1) * 3) | 0);
+      // With the smooth blend on, distances are tracked a little further in.
+      const edgeCap = smooth ? 7 : EDGE_BLEND + 1;
       const nbPal = (bx, by) => {
         const b2 = effB[effIdx(bx, by)];
         return b2 !== bi ? PAL_RGB[b2] : null;
@@ -2938,7 +3137,7 @@ function buildChunk(cx, cy) {
       const edge = pW || pE || pN || pS;
       if (edge) {
         for (let lx = 0; lx < T; lx++) {
-          let bd = EDGE_BLEND + 1, p = null;
+          let bd = edgeCap, p = null;
           if (lx < bd && pW) { bd = lx; p = pW; }
           if (T - 1 - lx < bd && pE) { bd = T - 1 - lx; p = pE; }
           bdH[lx] = bd; palH[lx] = p;
@@ -2946,22 +3145,26 @@ function buildChunk(cx, cy) {
       }
       for (let ly = 0; ly < T; ly++) {
         const row = (py0 + ly) * pw + px0, h = hb[py0 + ly];
-        const upBd = ly < EDGE_BLEND + 1 && pN ? ly : EDGE_BLEND + 1;
-        const dnBd = T - 1 - ly < EDGE_BLEND + 1 && pS ? T - 1 - ly : EDGE_BLEND + 1;
+        const upBd = ly < edgeCap && pN ? ly : edgeCap;
+        const dnBd = T - 1 - ly < edgeCap && pS ? T - 1 - ly : edgeCap;
         const bayerRow = ((ty * T + ly) & 3) * 4;
         for (let lx = 0; lx < T; lx++) {
           const v0 = (hx[px0 + lx] + h) | 0;
           const v = Math.imul(v0 ^ (v0 >>> 13), 1274126177) ^ 0;
           const n = (v ^ (v >>> 16)) >>> 0;
           const k = n > N_LIGHT ? 1 : n < N_DARK ? 2 : n < N_FLOWER1 ? 3 : n < N_FLOWER2 ? 4 : 0;
-          let col = pal[k];
+          let col = pal[k], nb2 = null, bd = edgeCap;
           if (edge) {
-            let bd = bdH[lx], nb2 = palH[lx];
+            bd = bdH[lx]; nb2 = palH[lx];
             if (upBd < bd) { bd = upBd; nb2 = pN; }
             if (dnBd < bd) { bd = dnBd; nb2 = pS; }
             // 50/50 on the border itself, thinning to nothing `band` pixels in.
             if (nb2 && bd < band && BAYER4[bayerRow + dhx[px0 + lx]] < Math.round(8 * (band - bd) / band)) col = nb2[k];
           }
+          // Smooth blend: ease the whole border band toward the neighbour's own
+          // colour for this pixel, dither included. The share stays below 60%, so
+          // the ordered speckle is still visible once the gradient settles.
+          if (smooth && nb2) col = mixPacked(col, nb2[k], SMOOTH_SHARE[bd]);
           d[row + lx] = col;
         }
       }
@@ -2978,6 +3181,21 @@ function buildChunk(cx, cy) {
     if (water[i] || biome[i] !== 4) continue;
     const grain = (i % 7) + ':' + ((i / 11 | 0) % 9);
     c.drawImage(sprite('terrain', 'snow_grass', {seed: i}, grain), tx * T - tx0 * T, ty * T - ty0 * T);
+  }
+  // Optional biome border layer: a bold black line down every seam between two
+  // different biomes. It is painted on the ground, so roads, trees and buildings
+  // still draw over it. Water is left alone: the sand bank already reads as an
+  // edge, and outlining every coast would drown the map in black.
+  if (borders) {
+    const line = Math.max(2, T >> 2);
+    c.fillStyle = '#000';
+    for (let ty = ty0; ty < ty0 + CHH; ty++) for (let tx = tx0; tx < tx0 + CW; tx++) {
+      const i = ty * MW + tx, bi = biome[i];
+      if (water[i]) continue;
+      const x0 = (tx - tx0) * T, y0 = (ty - ty0) * T;
+      if (tx < MW - 1 && !water[i + 1] && biome[i + 1] !== bi) c.fillRect(x0 + T - line, y0, line, T);
+      if (ty < MH - 1 && !water[i + MW] && biome[i + MW] !== bi) c.fillRect(x0, y0 + T - line, T, line);
+    }
   }
   c.translate(-tx0 * T, -ty0 * T);
   for (let ty = ty0; ty < ty0 + CHH; ty++) for (let tx = tx0; tx < tx0 + CW; tx++) drawTile(c, ty * MW + tx);
@@ -3230,6 +3448,49 @@ function warehouseNear(x, y, w, h) {
   return false;
 }
 const needsRoad = type => !isLeisureWalk(type) && type !== 'metro';
+// ---- Electricity grid -------------------------------------------------
+// Only three things matter for coverage: a standard pole reaches five blocks, a
+// heavy-duty pole ten, a buried cable three. Distances are measured between
+// footprints, so a wide building is served if any of its tiles is in reach.
+function stampPower(ci, r, mask) {
+  const cx = ci % MW, cy = (ci / MW) | 0;
+  const x0 = Math.max(0, cx - r), x1 = Math.min(MW - 1, cx + r);
+  const y0 = Math.max(0, cy - r), y1 = Math.min(MH - 1, cy + r);
+  for (let y = y0; y <= y1; y++) { const row = y * MW; for (let x = x0; x <= x1; x++) powerCover[row + x] |= mask; }
+}
+function rebuildPowerCover() {
+  powerCover.fill(0);
+  for (let i = 0; i < N; i++) if (poleOn[i]) stampPower(i, POWER_GRID.pole, 1);
+  for (const ci of towers.keys()) stampPower(ci, POWER_GRID.tower, 2);
+  for (let i = 0; i < N; i++) if (cableOn[i]) stampPower(i, POWER_GRID.cable, 4);
+}
+// The grid bits reaching any tile of a building's footprint.
+function powerMaskOf(b) {
+  let mask = 0;
+  for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) mask |= powerCover[yy * MW + xx];
+  return mask;
+}
+function canPoleAt(i) { return !water[i] && !bldAt[i] && towerAt[i] < 0; }
+function canCableAt(i) { return !water[i] && !bldAt[i]; }
+function towerFits(cx, cy) {
+  if (cx < 1 || cy < 1 || cx >= MW - 1 || cy >= MH - 1) return false;
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
+    const i = y * MW + x;
+    if (water[i] || bldAt[i] || tile[i] || towerAt[i] >= 0 || poleOn[i]) return false;
+  }
+  return true;
+}
+function addTower(ci) {
+  const cx = ci % MW, cy = (ci / MW) | 0;
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) towerAt[y * MW + x] = ci;
+  towers.set(ci, {x: cx, y: cy});
+}
+function removeTower(ci) {
+  const d = towers.get(ci);
+  if (!d) return;
+  for (let y = d.y - 1; y <= d.y + 1; y++) for (let x = d.x - 1; x <= d.x + 1; x++) if (towerAt[y * MW + x] === ci) towerAt[y * MW + x] = -1;
+  towers.delete(ci);
+}
 // Why a plot cannot take a building. An empty string means it fits. The order
 // matters: an unmet research requirement is a more useful answer than a
 // shoreline complaint on a dam that is not unlocked yet.
@@ -3286,20 +3547,45 @@ function powerGap(type) {
   return out.join(', ');
 }
 function computePower() {
+  rebuildPowerCover();
   power.plants = [];
-  let capacity = 0, demand = 0;
+  const required = worldSettings.powerRequired !== false;
+  let capacity = 0, demand = 0, served = 0, unpowered = 0, poles = 0, cables = 0, brokenJobs = false;
+  for (let i = 0; i < N; i++) { if (poleOn[i]) poles++; if (cableOn[i]) cables++; }
   for (const b of buildings.values()) {
+    b.powered = required ? false : true;
+    const mask = required ? powerMaskOf(b) : 0;
+    if (required && mask) b.powered = true;
     const r = POWER_REQ[b.type];
     if (r) {
       const ok = powerReqMet(b.type);
-      if (ok) capacity += r.out;
-      power.plants.push({id: b.id, type: b.type, out: r.out, ok, load: 0});
+      // A plant only produces once a heavy-duty pole stands in reach of it.
+      const wired = (mask & 2) !== 0;
+      if (ok && wired) capacity += r.out;
+      power.plants.push({id: b.id, type: b.type, out: ok && wired ? r.out : 0, ok, wired, load: 0});
     }
     demand += BT[b.type].jobs * 2 + BT[b.type].homes * 1.5 + 4;
+    if (required) {
+      if (b.powered) served += BT[b.type].jobs * 2 + BT[b.type].homes * 1.5 + 4;
+      else unpowered++;
+    }
+    // A workplace that loses the grid loses its workforce; people look for a
+    // powered job again the next morning.
+    if (required && !b.powered && BT[b.type].jobs > 0 && b.workers > 0) { b.workers = 0; brokenJobs = true; }
   }
+  if (brokenJobs) for (const a of agents) {
+    if (!a.job) continue;
+    const j = buildings.get(a.job);
+    if (j && !j.powered) a.job = 0;
+  }
+  if (!required) served = demand;
   power.capacity = capacity;
   power.demand = Math.round(demand);
-  power.served = 0;   // scaffolding: the grid is not wired to anything yet
+  power.served = Math.round(served);
+  power.poles = poles;
+  power.cables = cables;
+  power.towers = towers.size;
+  power.unpowered = unpowered;
 }
 function shoreAdjacent(x, y, w, h) {
   for (let xx = x; xx < x + w; xx++) {
@@ -3462,11 +3748,14 @@ function mapChanged() {
     if (crossingTile(i)) gates.add(i);
   }
   destCom = []; destPark = []; destWork = []; stations = []; docks = []; airports = []; busStops = []; ports = []; yards = []; hubs = [];
+  // Coverage has to be settled before the work lists are built, so an unpowered
+  // building is never offered to a job seeker.
+  computePower();
   for (const b of buildings.values()) {
     computeAccess(b);
     const d = BT[b.type];
-    if (d.cat === 'com') destCom.push(b);
-    if (d.jobs > 0) destWork.push(b);
+    if (d.cat === 'com' && operates(b)) destCom.push(b);
+    if (d.jobs > 0 && operates(b)) destWork.push(b);
     if (isLeisure(b.type)) destPark.push(b);
     if (b.type === 'metro') stations.push(b);
     if (b.type === 'busstop') busStops.push(b);
@@ -3478,7 +3767,6 @@ function mapChanged() {
   }
   mergeAccess();
   syncUnits();
-  computePower();
   roadVersion++;
   validateMovers();
   syncMetros();   // two trains per station, wherever the rails happen to run
@@ -4038,7 +4326,7 @@ function nearestPick(list, from, ok, k = 4, pw = 2) {
   for (let i = 0; i < best.length; i++) { r -= w[i]; if (r <= 0) return best[i][1]; }
   return best[0][1];
 }
-const openJob = b => b.workers < BT[b.type].jobs;
+const openJob = b => operates(b) && b.workers < BT[b.type].jobs;
 function setJob(a, b) {
   const old = B(a.job); if (old) old.workers--;
   a.job = b ? b.id : 0;
@@ -4104,7 +4392,7 @@ const nearType = (b, type, r) => {
 // ---------------------------------------------------------------------
 const cityMood = {job: 0.7, transport: 0.7, housing: 0.7, health: 0.75, safety: 0.8,
   leisure: 0.65, taxes: 0.7, weather: 0.8, local: 0.7, stress: 0.15, sick: 0, overall: 0.7, repro: 0.55};
-function jobsWanted() { let n = 0; for (const b of buildings.values()) n += BT[b.type].jobs; return n; }
+function jobsWanted() { let n = 0; for (const b of buildings.values()) if (operates(b)) n += BT[b.type].jobs; return n; }
 function hospitalCount() { let n = 0; for (const b of buildings.values()) if (b.type === 'hospital') n++; return n; }
 const weatherMood = wx => ({sunny: 1, cloudy: 0.88, rain: 0.68, storm: 0.42, snow: 0.55}[wx] ?? 0.8);
 function updateMoods() {
@@ -4218,12 +4506,28 @@ function birthFactor() {
   const cover = Math.min(1, hospitalCount() * 260 / pop);
   return clamp(0.15 + 0.85 * cityMood.repro * (0.4 + 0.6 * cover), 0, 1.4);
 }
+// Tax collected so far this hour. Survival spends it; sandbox only reports it.
+function projectedHourlyTax() {
+  let employed = 0; for (const a of agents) if (a.job) employed++;
+  return agents.length * ((worldSettings.taxSales || 0) / 100) * 20 / 24 +
+    employed * ((worldSettings.taxIncome || 0) / 100) * 40 / 24;
+}
+function collectTaxes() {
+  if (!survivalMode()) return;
+  const day = Math.floor(gameMin / 1440);
+  if (finance.day !== day) { finance.day = day; finance.taxToday = 0; }
+  const amount = projectedHourlyTax();
+  if (!(amount > 0)) return;
+  finance.coins += amount; finance.earned += amount;
+  finance.taxCollected += amount; finance.taxToday += amount;
+}
 function hourTick() {
   // Production is accounted for by producer stock and item-specific storage;
   // it changes numbers, not art, so no tiles need redrawing here.
   updateMoods();
   if (typeof sicknessHour === 'function') sicknessHour();
   if (typeof logisticsHour === 'function') logisticsHour();
+  collectTaxes();
 }
 function minuteTick() {
   const h = (gameMin / 60) % 24, day = Math.floor(gameMin / 1440);
@@ -5220,7 +5524,8 @@ function planeCrash(x, y) {
     toast('A flight went down in the water.', 'alert');
     return;
   }
-  wrecks.push({x: tx, y: ty, v: (Math.random() * WRECK_VARIANTS) | 0, t: simTime, until: gameMin + 720});
+  // Wreckage is cleared two full days after the impact, not within the hour.
+  wrecks.push({x: tx, y: ty, v: (Math.random() * WRECK_VARIANTS) | 0, t: simTime, until: gameMin + 2 * 1440});
   const lost = planeCasualties(tx, ty);
   const shut = closeStreetAround(tx, ty);
   toastAction(`A flight went down in the storm in ${DISTRICTS[districtOf(tx, ty)]}.` +
@@ -6269,6 +6574,8 @@ function findCustomer(p, good, excludeWarehouses = false, inbound = null) {
 }
 function sendTruck(from, to, good, amount, color) {
   if (!from || !to || amount <= 0) return false;
+  // Cargo only moves between buildings that are actually running.
+  if (!operates(from) || !operates(to)) return false;
   const room = to.type === 'warehouse' ? warehouseRoom(to) : stockLimit(to) - Math.max(0, to.stock || 0);
   amount = Math.min(amount, room, from.type === 'warehouse' ? (from.inventory && from.inventory[good]) || 0 : producerOf(from) ? producerStock(from, good) : good === 'goods' ? from.stock || 0 : 0);
   if (amount <= 0) return false;
@@ -6333,7 +6640,7 @@ function dispatchTrucks() {
   const room = b => freeRoomOf(b, inbound);
   for (const b of buildings.values()) {
     const p = producerOf(b);
-    if (!p || b.truckCd > 0) continue;
+    if (!p || b.truckCd > 0 || !operates(b)) continue;
     const goods = [p.good, ...Object.keys(p.byproducts || {})];
     for (const good of goods) {
       if (producerStock(b, good) < 10) continue;
@@ -6995,6 +7302,8 @@ function logisticsHour() {
     if (BT[b.type].efficiencyBase) b.efficiency = industryEfficiency(b.type, b.x, b.y);
     const p = producerOf(b);
     if (p) {
+      // No power, no output: the yard stops filling until the grid is back.
+      if (!operates(b)) continue;
       const eff = b.efficiency;
       b.efficiency = eff;
       if (b.type === 'loggingCamp') {
@@ -7028,6 +7337,8 @@ function logisticsHour() {
       continue;
     }
     if (BT[b.type].cat === 'com') {
+      // A shop with no power sells nothing, so it stops working through stock.
+      if (!operates(b)) continue;
       const use = 1 + BT[b.type].cap / 8;
       b.stock = Math.max(0, (b.stock || 0) - use);
     }
@@ -7185,6 +7496,37 @@ function drawDistricts(f, vx0, vy0, vx1, vy1) {
       if (c) f.drawImage(c, cx * CW * T, cy * CHH * T);
     }
 }
+// Power lines on the surface: wooden poles every so often along a street, and a
+// steel lattice where a heavy-duty pylon stands. Buried cable is drawn by
+// drawUnderground instead.
+function drawPowerSurface(f, vx0, vy0, vx1, vy1) {
+  for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+    const i = ty * MW + tx;
+    if (!poleOn[i]) continue;
+    const x = tx * T, y = ty * T;
+    f.fillStyle = '#22262f'; f.fillRect(x + 4, y + 5, 2, 4);
+    f.fillStyle = '#9aa0ae'; f.fillRect(x + 4, y + 1, 1, 7);
+    f.fillRect(x + 2, y + 2, 5, 1);
+    f.fillStyle = '#ffd75e'; f.fillRect(x + 2, y + 1, 1, 1); f.fillRect(x + 6, y + 1, 1, 1);
+  }
+  for (const d of towers.values()) {
+    if (d.x < vx0 - 1 || d.x > vx1 + 1 || d.y < vy0 - 1 || d.y > vy1 + 1) continue;
+    const x = (d.x - 1) * T, y = (d.y - 1) * T, w = 3 * T - 1;
+    f.fillStyle = '#5c6270';
+    f.fillRect(x + 2, y + 2, 2, w - 2);
+    f.fillRect(x + w - 2, y + 2, 2, w - 2);
+    f.fillRect(x + 4, y + 4, w - 8, 1);
+    f.fillRect(x + 4, y + w - 3, w - 8, 1);
+    f.fillStyle = '#8f95a4';
+    f.fillRect(x + 4, y + 4, 1, w - 7);
+    f.fillRect(x + w - 5, y + 4, 1, w - 7);
+    f.fillRect(x + 2, y + 2, w - 3, 1);
+    f.fillRect(x + 2, y + w - 2, w - 3, 1);
+    f.fillStyle = '#ffd75e';
+    f.fillRect(d.x * T, y + 1, 1, 1);
+    f.fillRect(d.x * T, y + w, 1, 1);
+  }
+}
 function drawWorld(f, sx0, sy0, sx1, sy1) {
   const sw = sx1 - sx0, sh = sy1 - sy0;
   const vx0 = Math.floor(sx0 / T), vy0 = Math.floor(sy0 / T), vx1 = Math.min(MW - 1, Math.floor((sx1 - 1) / T)), vy1 = Math.min(MH - 1, Math.floor((sy1 - 1) / T));
@@ -7196,6 +7538,7 @@ function drawWorld(f, sx0, sy0, sx1, sy1) {
     if (ch) f.drawImage(ch, cx * CW * T, cy * CHH * T);
     else f.drawImage(miniCv, cx * CW, cy * CHH, CW, CHH, cx * CW * T, cy * CHH * T, CW * T, CHH * T);
   }
+  drawPowerSurface(f, vx0, vy0, vx1, vy1);
   if (overlays.districts && districts.size) drawDistricts(f, vx0, vy0, vx1, vy1);
   const h = (gameMin / 60) % 24, dark = darkness(h);
   const vis = [];
@@ -7680,27 +8023,52 @@ function drawUnderground(f, sx0, sy0, sx1, sy1) {
     if ((tx * 3 + ty) % 5 === 0) { f.fillStyle = '#123b52'; f.fillRect(tx * T, ty * T + 4, T, 1); }
   }
 
-  for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
-    const i = ty * MW + tx, m = rail[i];
-    if (!m) continue;
-    const n = bits(m);
-    drawRailTile(f, tx * T, ty * T, m, n === 1 ? 'reverse' : n >= 3 ? 'junction' : 'rail');
+  // Buried power cable: a single strand that joins every cable tile it touches.
+  if (underView.power) {
+    for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      const i = ty * MW + tx;
+      if (!cableOn[i]) continue;
+      const x = tx * T, y = ty * T;
+      f.fillStyle = '#b48a24';
+      f.fillRect(x + 4, y + 4, 1, 1);
+      if (tx + 1 < MW && cableOn[i + 1]) f.fillRect(x + 5, y + 4, 4, 1);
+      if (tx > 0 && cableOn[i - 1]) f.fillRect(x, y + 4, 4, 1);
+      if (ty + 1 < MH && cableOn[i + MW]) f.fillRect(x + 4, y + 5, 1, 4);
+      if (ty > 0 && cableOn[i - MW]) f.fillRect(x + 4, y, 1, 4);
+      f.fillStyle = '#ffd75e'; f.fillRect(x + 4, y + 4, 1, 1);
+    }
+    // Ties back to the surface: a pylon and a pole show up as little stubs.
+    for (const d of towers.values()) {
+      if (d.x < vx0 || d.x > vx1 || d.y < vy0 || d.y > vy1) continue;
+      f.fillStyle = '#ffd75e'; f.fillRect(d.x * T + 3, d.y * T + 3, 3, 3);
+    }
+    for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      if (poleOn[ty * MW + tx]) { f.fillStyle = '#9aa0ae'; f.fillRect(tx * T + 4, ty * T + 4, 1, 1); }
+    }
   }
+  if (underView.metro) {
+    for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
+      const i = ty * MW + tx, m = rail[i];
+      if (!m) continue;
+      const n = bits(m);
+      drawRailTile(f, tx * T, ty * T, m, n === 1 ? 'reverse' : n >= 3 ? 'junction' : 'rail');
+    }
 
-  for (const s of stations) {
-    if (s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
-    drawStationPad(f, s.x * T, s.y * T);
-    // a pip per waiting rider, up to five, so demand is visible at a glance
-    const n = Math.min(5, s.waiting || 0);
-    f.fillStyle = '#9ff0c8';
-    for (let k = 0; k < n; k++) f.fillRect(s.x * T + 1 + k, s.y * T + 8, 1, 1);
-  }
+    for (const s of stations) {
+      if (s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
+      drawStationPad(f, s.x * T, s.y * T);
+      // a pip per waiting rider, up to five, so demand is visible at a glance
+      const n = Math.min(5, s.waiting || 0);
+      f.fillStyle = '#9ff0c8';
+      for (let k = 0; k < n; k++) f.fillRect(s.x * T + 1 + k, s.y * T + 8, 1, 1);
+    }
 
-  for (const m of metros) {
-    const tx = m.x / T, ty = m.y / T;
-    if (tx < vx0 - 1 || tx > vx1 + 1 || ty < vy0 - 1 || ty > vy1 + 1) continue;
-    const hz = m.d === 2 || m.d === 4;
-    drawMetro(f, Math.round(m.x - (hz ? 3.5 : 1.5)), Math.round(m.y - (hz ? 1.5 : 3.5)), hz);
+    for (const m of metros) {
+      const tx = m.x / T, ty = m.y / T;
+      if (tx < vx0 - 1 || tx > vx1 + 1 || ty < vy0 - 1 || ty > vy1 + 1) continue;
+      const hz = m.d === 2 || m.d === 4;
+      drawMetro(f, Math.round(m.x - (hz ? 3.5 : 1.5)), Math.round(m.y - (hz ? 1.5 : 3.5)), hz);
+    }
   }
   // the placement ghost still works down here, so you can see where a station lands
   drawPreview(f);
@@ -7851,6 +8219,9 @@ const TOOLS = {
   'b:gasWell': {cat: 'work', group: 'Resources'}, 'b:seafoodPlant': {cat: 'work', group: 'Resources'},
   'b:shop': {cat: 'com'}, 'b:market': {cat: 'com'}, 'b:mall': {cat: 'com'}, 'b:seafoodMarket': {cat: 'com'},
   'b:woodPlant': {cat: 'power'}, 'b:coalPlant': {cat: 'power'}, 'b:gasPlant': {cat: 'power'}, 'b:hydroPlant': {cat: 'power'}, 'b:solarPlant': {cat: 'power'}, 'b:nuclearPlant': {cat: 'power'},
+  pole:      {cat: 'power', group: 'Electric grid', name: 'Power Pole', kind: 'click', desc: 'A standard pole on one tile. Streets, sidewalks and paths are fine. Every building within 5 blocks can draw power from it.'},
+  tower:     {cat: 'power', group: 'Electric grid', name: 'Heavy-Duty Pole', kind: 'click', desc: 'A 3×3 pylon that feeds buildings within 10 blocks. Power plants only start producing once one stands within reach.'},
+  cable:     {cat: 'power', group: 'Electric grid', name: 'Underground Cable', kind: 'line', desc: 'Bury a cable under streets and lots. Buildings within 3 tiles connect to it. Turn on Underground to see the cables.'},
   'b:farm': {cat: 'rural'}, 'b:orchard': {cat: 'rural'}, 'b:greenhouse': {cat: 'rural'}, 'b:loggingCamp': {cat: 'rural'}, 'b:fishery': {cat: 'rural'},
   'b:school': {cat: 'civic'}, 'b:hospital': {cat: 'civic'}, 'b:airport': {cat: 'civic'},
   'b:fireStation': {cat: 'civic'}, 'b:policeStation': {cat: 'civic'}, 'b:researchLab': {cat: 'civic'}, 'b:billboard': {cat: 'civic', group: 'Policies'},
@@ -7918,20 +8289,33 @@ function commitLine(tool, sx, sy, ex, ey) {
   const {tiles, dirs} = lineTiles(sx, sy, ex, ey);
   if (tool === 'oneway' && tiles.length === 1) {
     const i = tiles[0]; if (bldAt[i]) return;
+    if (!spendCoins(toolPrice('oneway'))) { toast('Not enough coins to build that road.'); return; }
     if (tile[i] === 1 && oneway[i]) oneway[i] = oneway[i] % 4 + 1; else { if (tile[i] !== 1) walkway[i] = 1; tile[i] = 1; oneway[i] = 2; }
     tree[i] = 0; markTiles([i]); mapChanged(); return;
   }
   if (tool === 'sidewalk') {
-    const add = !(tile[tiles[0]] === 1 && walkway[tiles[0]]); let n = 0;
-    for (const i of tiles) if (tile[i] === 1) { walkway[i] = add ? 1 : 0; n++; }
+    const add = !(tile[tiles[0]] === 1 && walkway[tiles[0]]); let n = 0, bill = 0;
+    for (const i of tiles) if (tile[i] === 1) { n++; if (walkway[i] !== (add ? 1 : 0)) bill++; }
     if (!n) { toast('Sidewalks go along streets. Drag over a street.'); return; }
+    if (bill && !spendCoins(bill * TOOL_PRICE.sidewalk.unit)) { toast('Not enough coins for those sidewalks.'); return; }
+    for (const i of tiles) if (tile[i] === 1) walkway[i] = add ? 1 : 0;
     markTiles(tiles); mapChanged(); return;
   }
   if (tool === 'rail') {
     let n = 0;
-    for (const i of tiles) if (!railOn[i]) { railOn[i] = 1; n++; }
+    for (const i of tiles) if (!railOn[i]) n++;
     if (!n) { toast('There is already metro rail along that line.'); return; }
+    if (!spendCoins(n * TOOL_PRICE.rail.unit)) { toast(`Not enough coins for that rail (${n * TOOL_PRICE.rail.unit}).`); return; }
+    for (const i of tiles) railOn[i] = 1;
     mapChanged(); return;
+  }
+  if (tool === 'cable') {
+    let n = 0;
+    for (const i of tiles) if (canCableAt(i) && !cableOn[i]) n++;
+    if (!n) { toast('Cables need dry ground: not water, and not inside a building.'); return; }
+    if (!spendCoins(n * TOOL_PRICE.cable.unit)) { toast(`Not enough coins for that cable (${n * TOOL_PRICE.cable.unit}).`); return; }
+    for (const i of tiles) if (canCableAt(i)) cableOn[i] = 1;
+    markTiles(tiles); mapChanged(); return;
   }
   if (tool === 'track' || tool === 'track2') {
     let n = 0, blocked = 0;
@@ -7941,6 +8325,18 @@ function commitLine(tool, sx, sy, ex, ey) {
     const wide = tool === 'track2';
     const axis = Math.abs(ex - sx) >= Math.abs(ey - sy) ? 1 : 2;   // 1 E-W, 2 N-S
     const laid = [];
+    // Charge only for track that is actually new, including the second lane.
+    const fresh = new Set();
+    for (const i of tiles) {
+      if (bldAt[i]) continue;
+      if (!trackOn[i]) fresh.add(i);
+      if (wide) {
+        const x = i % MW, y = (i / MW) | 0;
+        const px = axis === 1 ? x : x + 1, py = axis === 1 ? y + 1 : y;
+        if (px < MW && py < MH) { const j = py * MW + px; if (!bldAt[j] && !trackOn[j]) fresh.add(j); }
+      }
+    }
+    if (fresh.size && !spendCoins(fresh.size * TOOL_PRICE[tool].unit)) { toast(`Not enough coins for that track (${fresh.size * TOOL_PRICE[tool].unit}).`); return; }
     for (const i of tiles) {
       if (bldAt[i]) { blocked++; continue; }
       if (wide) {
@@ -7964,6 +8360,18 @@ function commitLine(tool, sx, sy, ex, ey) {
     if (blocked) toast(`Laid the line, but ${blocked} tile${blocked === 1 ? '' : 's'} were blocked.`);
     markTiles(laid); mapChanged(); return;
   }
+  // Charge only for tiles this line actually changes.
+  let billable = 0;
+  tiles.forEach((i, k) => {
+    if (bldAt[i]) return;
+    if (tool === 'road') { if (!(tile[i] === 1 && oneway[i] === 0 && walkway[i] === 1)) billable++; }
+    else if (tool === 'country') { if (!(tile[i] === 1 && oneway[i] === 0 && walkway[i] === 0)) billable++; }
+    else if (tool === 'highway') { if (!(tile[i] === 2 && oneway[i] === 0)) billable++; }
+    else if (tool === 'oneway') { if (!(tile[i] === 1 && oneway[i] === dirs[k])) billable++; }
+    else if (tool === 'path') { if (!isRoad(i) && tile[i] !== 3) billable++; }
+  });
+  const unit = (TOOL_PRICE[tool] && TOOL_PRICE[tool].unit) || 0;
+  if (billable && unit && !spendCoins(billable * unit)) { toast(`Not enough coins for that line (${billable * unit}).`); return; }
   let changed = false;
   tiles.forEach((i, k) => {
     if (bldAt[i]) return;
@@ -7979,10 +8387,21 @@ function commitLine(tool, sx, sy, ex, ey) {
 function commitRect(tool, sx, sy, ex, ey) {
   const tiles = rectTiles(sx, sy, ex, ey);
   if (tool === 'bulldoze') {
+    // Demolition is paid work too: a fee per affected tile plus a share of each
+    // building's value.
+    let cost = 0; const seen = new Set();
+    for (const i of tiles) {
+      if (overlays.underground) { if (railOn[i] || cableOn[i] || trackOn[i]) cost += DEMOLISH_TILE; continue; }
+      if (tile[i] || tree[i] || trackOn[i] || railOn[i] || cableOn[i] || poleOn[i] || towerAt[i] >= 0 || platform[i] || bldAt[i]) cost += DEMOLISH_TILE;
+      const id = bldAt[i];
+      if (id && !seen.has(id)) { seen.add(id); cost += demolishBuildingPrice(B(id)); }
+    }
+    if (cost && !spendCoins(cost)) { toast(`Not enough coins to bulldoze that (${cost}).`); return; }
     const underground = overlays.underground, kill = new Set();
     for (const i of tiles) {
-      if (underground) { railOn[i] = 0; trackOn[i] = 0; trackWide[i] = 0; continue; }
+      if (underground) { railOn[i] = 0; cableOn[i] = 0; trackOn[i] = 0; trackWide[i] = 0; continue; }
       if (bldAt[i]) kill.add(bldAt[i]);
+      poleOn[i] = 0; if (towerAt[i] >= 0) removeTower(towerAt[i]);
       tile[i] = 0; oneway[i] = 0; walkway[i] = 0; tree[i] = 0;
       trackOn[i] = 0; trackWide[i] = 0; gateOff[i] = 0; overpass[i] = 0; lights.delete(i); gates.delete(i);
       if (platform[i]) { platform[i] = 0; water[i] = 1; }
@@ -7990,10 +8409,16 @@ function commitRect(tool, sx, sy, ex, ey) {
     for (const id of kill) { const b = B(id); if (b) removeBuilding(b); }
     if (typeof clearRuinsRect === 'function') clearRuinsRect(Math.min(sx, ex), Math.min(sy, ey), Math.max(sx, ex), Math.max(sy, ey));
   } else if (tool === 'plaza') {
+    let bill = 0; for (const i of tiles) if (!bldAt[i] && !isRoad(i) && !water[i] && tile[i] !== 4) bill++;
+    if (bill && !spendCoins(bill * TOOL_PRICE.plaza.unit)) { toast('Not enough coins for that plaza.'); return; }
     for (const i of tiles) if (!bldAt[i] && !isRoad(i) && !water[i]) { tile[i] = 4; tree[i] = 0; }
   } else if (tool === 'water') {
+    let bill = 0; for (const i of tiles) if (!bldAt[i] && tile[i] !== 4 && !water[i]) bill++;
+    if (bill && !spendCoins(bill * TOOL_PRICE.water.unit)) { toast('Not enough coins to flood that land.'); return; }
     for (const i of tiles) if (!bldAt[i] && tile[i] !== 4) { water[i] = 1; tree[i] = 0; platform[i] = 0; }
   }  else if (tool === 'land') {
+    let bill = 0; for (const i of tiles) if ((!bldAt[i] || !BT[B(bldAt[i]).type].water) && !platform[i] && water[i]) bill++;
+    if (bill && !spendCoins(bill * TOOL_PRICE.land.unit)) { toast('Not enough coins to fill that water.'); return; }
     for (const i of tiles) if ((!bldAt[i] || !BT[B(bldAt[i]).type].water) && !platform[i]) water[i] = 0;
   } else if (tool === 'district') {
     let d = districts.get(activeDistrict);
@@ -8031,13 +8456,19 @@ function tryBuild(t) {
       tiles.push(y * MW + x);
     }
     const cost = platformCost(type);
+    const fee = buildPrice(type);
+    if (!canAfford(fee)) { if (!drag) toast(`Not enough coins: ${fee} needed for ${d.name}.`); return false; }
     if (!spendMaterials(cost)) { if (!drag) toast(`Needs ${materialNeed(cost)} in the city material pool.`); return false; }
+    spendCoins(fee);
     for (const i of tiles) { platform[i] = d.platform; water[i] = 0; tree[i] = 0; }
 
     markTiles(tiles); mapChanged(); return true;
   }
   const why = whyNot(type, a.x, a.y);
   if (why) { if (!drag) { const warning = d.cat === 'com' || d.efficiencyBase || type === 'oilRig' || type === 'gasWell' || type === 'quarry' || type === 'mine'; toast((warning ? '⚠️ ' : '') + why, warning ? 'warning' : 'info'); } return false; }
+  const fee = buildPrice(type);
+  if (!canAfford(fee)) { if (!drag) toast(`Not enough coins: ${fee} needed for ${d.name}.`); return false; }
+  spendCoins(fee);
   const b = placeBuilding(type, a.x, a.y);
   markDirty(a.x, a.y, a.x + d.w - 1, a.y + d.h - 1);
   if (type === 'metro' && typeof connectMetroStation === 'function') connectMetroStation(b);
@@ -8058,6 +8489,7 @@ function clickOverpass(t) {
   if (!inb(t.x, t.y)) return;
   const i = t.y * MW + t.x;
   if (!isRoad(i) || deg[i] !== 4) { toast('Overpasses go on 4-way crossings. Draw one road across another first.'); return; }
+  if (!overpass[i] && !spendCoins(TOOL_PRICE.overpass.flat)) { toast(`An overpass costs ${TOOL_PRICE.overpass.flat} coins.`); return; }
   overpass[i] = overpass[i] ? 0 : 1; lights.delete(i); markTiles([i]); mapChanged();
 }
 function clickLight(t) {
@@ -8065,13 +8497,15 @@ function clickLight(t) {
   const i = t.y * MW + t.x;
   if (overpass[i]) { toast('Overpasses don\'t need lights. Traffic never crosses there.'); return; }
   if (!isRoad(i) || deg[i] < 3) { toast('Traffic lights go on 3- or 4-way intersections.'); return; }
-  if (lights.has(i)) lights.delete(i); else lights.set(i, {ns: 8, ew: 8, off: Math.random() * 10});
+  if (lights.has(i)) lights.delete(i);
+  else { if (!spendCoins(TOOL_PRICE.light.flat)) { toast(`A traffic light costs ${TOOL_PRICE.light.flat} coins.`); return; } lights.set(i, {ns: 8, ew: 8, off: Math.random() * 10}); }
   mapChanged();
 }
 function clickSignal(t) {
   if (!inb(t.x, t.y)) return;
   const i = t.y * MW + t.x;
   if (!trackOn[i]) { toast('Signals sit on freight track. Draw track first.'); return; }
+  if (!sigNode[i] && !spendCoins(TOOL_PRICE.signal.flat)) { toast(`A rail signal costs ${TOOL_PRICE.signal.flat} coins.`); return; }
   sigNode[i] = sigNode[i] ? 0 : 1;
   markTiles([i]); mapChanged();
 }
@@ -8080,6 +8514,7 @@ function clickGate(t) {
   const i = t.y * MW + t.x;
   if (!crossingTile(i)) { toast('Crossing gates go where a straight run of track crosses a street.'); return; }
   if (gates.has(i)) { gates.delete(i); gateOff[i] = 1; mapChanged(); return; }
+  if (!spendCoins(TOOL_PRICE.gate.flat)) { toast(`A crossing gate costs ${TOOL_PRICE.gate.flat} coins.`); return; }
   gateOff[i] = 0; gates.add(i); mapChanged();
 }
 // Shift-click inspects a tile by cycling it through the states it can take:
@@ -8144,7 +8579,31 @@ function clickFreightLine(t, e) {
   lineDraft.push(yard.id);
   toast(`${lineDraft.length} stops. Click the first yard again to finish.`);
 }
+function clickPole(t) {
+  if (!inb(t.x, t.y)) return;
+  const i = t.y * MW + t.x;
+  if (poleOn[i]) { poleOn[i] = 0; markTiles([i]); mapChanged(); return; }
+  if (!canPoleAt(i)) { toast('Poles fit on open ground, streets and sidewalks, but not water or buildings.'); return; }
+  if (!spendCoins(TOOL_PRICE.pole.flat)) { toast(`A power pole costs ${TOOL_PRICE.pole.flat} coins.`); return; }
+  poleOn[i] = 1; markTiles([i]); mapChanged();
+}
+function clickTower(t) {
+  if (!inb(t.x, t.y)) return;
+  const i = t.y * MW + t.x;
+  if (towerAt[i] >= 0) {
+    removeTower(towerAt[i]);
+    markDirty(t.x - 2, t.y - 2, t.x + 2, t.y + 2);
+    mapChanged(); return;
+  }
+  if (!towerFits(t.x, t.y)) { toast('A heavy-duty pole needs a clear 3×3 patch of open ground.'); return; }
+  if (!spendCoins(TOOL_PRICE.tower.flat)) { toast(`A heavy-duty pole costs ${TOOL_PRICE.tower.flat} coins.`); return; }
+  addTower(i);
+  markDirty(t.x - 2, t.y - 2, t.x + 2, t.y + 2);
+  mapChanged();
+}
 function clickTool(tool, t, e) {
+  if (tool === 'pole') return clickPole(t);
+  if (tool === 'tower') return clickTower(t);
   if (tool === 'overpass') return clickOverpass(t);
   if (tool === 'signal') return clickSignal(t);
   if (tool === 'gate') return clickGate(t);
@@ -8179,6 +8638,9 @@ function stopPaste() { pasteMode = false; updateSelBar(); }
 const pasteOrigin = t => ({x: t.x - (clip.w >> 1), y: t.y - (clip.h >> 1)});
 function pasteAt(t) {
   const o = pasteOrigin(t); let skipped = 0;
+  let bill = 0;
+  for (const [type, dx, dy] of clip.b) { const x = o.x + dx, y = o.y + dy; if (inb(x, y) && canPlaceLoose(type, x, y)) bill += buildPrice(type); }
+  if (bill && !spendCoins(bill)) { toast(`Not enough coins to paste this area (${bill}).`); return; }
   for (const [dx, dy, tt, ow, sw, ov, tr] of clip.tiles) {
     const x = o.x + dx, y = o.y + dy; if (!inb(x, y)) continue; const i = y * MW + x;
     if (bldAt[i]) { if (tt) skipped++; continue; }
@@ -8234,7 +8696,7 @@ function drawPreview(f) {
   }
   if (drag && tool.kind === 'select' && !drag.paint) { const x0 = Math.min(drag.sx, drag.ex), y0 = Math.min(drag.sy, drag.ey), x1 = Math.max(drag.sx, drag.ex), y1 = Math.max(drag.sy, drag.ey); f.fillStyle = 'rgba(111,179,255,.22)'; f.fillRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T); outline(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T, '#6fb3ff'); return; }
   if (drag && tool.kind === 'line') {
-    const {tiles} = lineTiles(drag.sx, drag.sy, drag.ex, drag.ey), col = curTool === 'rail' ? 'rgba(69,201,141,.55)' : curTool === 'track' ? 'rgba(170,140,100,.6)' : curTool === 'track2' ? 'rgba(170,140,100,.6)' : curTool === 'highway' ? 'rgba(120,130,150,.6)' : curTool === 'path' ? 'rgba(230,210,160,.6)' : curTool === 'country' ? 'rgba(170,150,110,.6)' : curTool === 'sidewalk' ? 'rgba(220,225,235,.55)' : 'rgba(200,210,230,.55)';
+    const {tiles} = lineTiles(drag.sx, drag.sy, drag.ex, drag.ey), col = curTool === 'rail' ? 'rgba(69,201,141,.55)' : curTool === 'cable' ? 'rgba(255,215,94,.6)' : curTool === 'track' ? 'rgba(170,140,100,.6)' : curTool === 'track2' ? 'rgba(170,140,100,.6)' : curTool === 'highway' ? 'rgba(120,130,150,.6)' : curTool === 'path' ? 'rgba(230,210,160,.6)' : curTool === 'country' ? 'rgba(170,150,110,.6)' : curTool === 'sidewalk' ? 'rgba(220,225,235,.55)' : 'rgba(200,210,230,.55)';
     if (curTool === 'track2') {
       const axis = Math.abs(drag.ex - drag.sx) >= Math.abs(drag.ey - drag.sy) ? 1 : 2;
       for (const i of tiles) {
@@ -8252,6 +8714,23 @@ function drawPreview(f) {
     f.fillStyle = col; f.fillRect(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T); outline(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T, curTool === 'bulldoze' ? '#ff5050' : '#ffffff'); return;
   }
   if (!inb(hoverT.x, hoverT.y)) return;
+  if (curTool === 'tower') {
+    const exists = towerAt[hoverT.y * MW + hoverT.x] >= 0;
+    const ok = exists || towerFits(hoverT.x, hoverT.y);
+    for (let y = hoverT.y - 1; y <= hoverT.y + 1; y++) for (let x = hoverT.x - 1; x <= hoverT.x + 1; x++) {
+      f.fillStyle = ok ? 'rgba(255,215,94,.14)' : 'rgba(255,60,60,.28)';
+      f.fillRect(x * T, y * T, T, T);
+    }
+    outline((hoverT.x - 1) * T, (hoverT.y - 1) * T, 3 * T, 3 * T, ok ? '#ffd75e' : '#ff5050');
+    return;
+  }
+  if (curTool === 'pole') {
+    const i = hoverT.y * MW + hoverT.x, ok = poleOn[i] || canPoleAt(i);
+    f.fillStyle = ok ? 'rgba(255,215,94,.18)' : 'rgba(255,60,60,.3)';
+    f.fillRect(hoverT.x * T, hoverT.y * T, T, T);
+    outline(hoverT.x * T, hoverT.y * T, T, T, ok ? '#ffd75e' : '#ff5050');
+    return;
+  }
   if (tool.kind === 'build') {
     const type = curTool.slice(2), d = BT[type], a = anchorFor(type, hoverT), platformTiles = [];
     if (d.platform) for (let y = a.y; y < a.y + d.h; y++) for (let x = a.x; x < a.x + d.w; x++) platformTiles.push(inb(x, y) && water[y * MW + x] && !tile[y * MW + x] && !bldAt[y * MW + x] && !platform[y * MW + x]);
@@ -8268,15 +8747,76 @@ function drawPreview(f) {
   if (selection && selection.kind !== 'bld') { const i = selection.i; outline((i % MW) * T, (i / MW | 0) * T, T, T, '#ffd75e'); }
 }
 
+// ---- Fullscreen cursor lock --------------------------------------------
+// In fullscreen the mouse is locked to the canvas: the real pointer cannot hit
+// the window edge, so edge-panning and stray clicks outside the game stop. A
+// small pixel arrow is drawn at the virtual pointer instead.
+let cursorLocked = false;
+const vCursor = {x: innerWidth / 2, y: innerHeight / 2};
+const pxCursorEl = document.getElementById('pxCursor');
+const pointerX = e => cursorLocked ? vCursor.x : e.clientX;
+const pointerY = e => cursorLocked ? vCursor.y : e.clientY;
+function setVCursor(x, y) {
+  vCursor.x = clamp(x, 0, innerWidth - 1); vCursor.y = clamp(y, 0, innerHeight - 1);
+  if (pxCursorEl) pxCursorEl.style.transform = `translate(${vCursor.x}px, ${vCursor.y}px)`;
+}
+function drawPxCursor() {
+  if (!pxCursorEl) return;
+  const c = pxCursorEl.getContext('2d');
+  c.clearRect(0, 0, 13, 13);
+  c.imageSmoothingEnabled = false;
+  const pts = [[1, 1], [1, 10], [3, 8], [5, 12], [7, 11], [5, 7], [9, 7]];
+  c.beginPath();
+  pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+  c.closePath();
+  c.fillStyle = '#f4f6ff'; c.fill();
+  c.lineWidth = 1; c.strokeStyle = '#0a0d18'; c.stroke();
+}
+drawPxCursor();
+function toggleFullscreen() {
+  if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+  else if (cv.requestFullscreen) cv.requestFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => {
+  // Try to lock as soon as the window goes fullscreen; pressing Esc releases it.
+  if (document.fullscreenElement) lockPointer();
+  else if (document.pointerLockElement) document.exitPointerLock();
+});
+function lockPointer() {
+  if (!cv.requestPointerLock) return;
+  try {
+    const p = cv.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* the browser refused; the page stays usable without a lock */ }
+}
+document.addEventListener('pointerlockchange', () => {
+  cursorLocked = document.pointerLockElement === cv;
+  document.body.classList.toggle('pointer-locked', cursorLocked);
+  if (pxCursorEl) pxCursorEl.classList.toggle('hidden', !cursorLocked);
+  if (cursorLocked) setVCursor(innerWidth / 2, innerHeight / 2);
+});
+document.addEventListener('pointerlockerror', () => {
+  cursorLocked = false;
+  document.body.classList.remove('pointer-locked');
+  if (pxCursorEl) pxCursorEl.classList.add('hidden');
+});
+const fsBtnEl = document.getElementById('settingsFullscreen');
+if (fsBtnEl) fsBtnEl.onclick = toggleFullscreen;
+
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
-  cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
-  if (fireMapView) { if (e.button === 0) { const marker = fireMapHit(e.clientX, e.clientY); if (marker) { closeFireMap(); showSite(marker.x, marker.y); } } return; }
-  if (regionView) { if (e.button === 0) { const m = regionHit(e.clientX, e.clientY); if (m >= 0) { closeRegion(); fitDistrict(m); } } return; }
+  // A click on the map in fullscreen acquires the lock if the browser did not
+  // grant it automatically after the fullscreen transition.
+  if (document.fullscreenElement && !cursorLocked) { lockPointer(); return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or already captured */ }
+  const sx = pointerX(e), sy = pointerY(e);
+  mouse.x = sx; mouse.y = sy; mouse.in = true;
+  if (fireMapView) { if (e.button === 0) { const marker = fireMapHit(sx, sy); if (marker) { closeFireMap(); showSite(marker.x, marker.y); } } return; }
+  if (regionView) { if (e.button === 0) { const m = regionHit(sx, sy); if (m >= 0) { closeRegion(); fitDistrict(m); } } return; }
   if (e.button === 2 && drag) { drag = null; return; } if (e.button === 2 && pasteMode) { stopPaste(); return; }
-  if (e.button === 1 || e.button === 2 || spaceDown) { pan = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y}; cv.style.cursor = 'grabbing'; return; }
+  if (e.button === 1 || e.button === 2 || spaceDown) { pan = {x: sx, y: sy, cx: cam.x, cy: cam.y}; cv.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
-  const t = screenToTile(e.clientX, e.clientY), tool = TOOLS[curTool];
+  const t = screenToTile(sx, sy), tool = TOOLS[curTool];
   // Shift-click is the state debugger: it never pans or builds.
   if (e.shiftKey) { cycleTile(t); return; }
   if (tool.kind === 'select') { if (pasteMode) pasteAt(t); else if (inb(t.x, t.y)) drag = {sx: t.x, sy: t.y, ex: t.x, ey: t.y}; }
@@ -8287,11 +8827,17 @@ cv.addEventListener('pointerdown', e => {
   else if (tool.kind === 'inspect') inspectAt(t);
 });
 cv.addEventListener('pointermove', e => {
-  mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
-  if (fireMapView) { fireMapHover = fireMapHit(e.clientX, e.clientY) ? 1 : -1; cv.style.cursor = fireMapHover >= 0 ? 'pointer' : 'default'; return; }
-  if (regionView) { regionHover = regionHit(e.clientX, e.clientY); cv.style.cursor = regionHover >= 0 ? 'pointer' : 'default'; return; }
-  if (pan) { cam.x = pan.cx - (e.clientX - pan.x) / cam.z; cam.y = pan.cy - (e.clientY - pan.y) / cam.z; clampCam(); return; }
-  const t = screenToTile(e.clientX, e.clientY), moved = t.x !== hoverT.x || t.y !== hoverT.y; hoverT = t;
+  if (cursorLocked) setVCursor(vCursor.x + (e.movementX || 0), vCursor.y + (e.movementY || 0));
+  const sx = pointerX(e), sy = pointerY(e);
+  mouse.x = sx; mouse.y = sy; mouse.in = true;
+  if (fireMapView) { fireMapHover = fireMapHit(sx, sy) ? 1 : -1; cv.style.cursor = fireMapHover >= 0 ? 'pointer' : 'default'; return; }
+  if (regionView) { regionHover = regionHit(sx, sy); cv.style.cursor = regionHover >= 0 ? 'pointer' : 'default'; return; }
+  if (pan) {
+    if (cursorLocked) { cam.x -= (e.movementX || 0) / cam.z; cam.y -= (e.movementY || 0) / cam.z; }
+    else { cam.x = pan.cx - (sx - pan.x) / cam.z; cam.y = pan.cy - (sy - pan.y) / cam.z; }
+    clampCam(); return;
+  }
+  const t = screenToTile(sx, sy), moved = t.x !== hoverT.x || t.y !== hoverT.y; hoverT = t;
   if (drag) { if (drag.paint && moved) { if (TOOLS[curTool].kind === 'build') tryBuild(t); else brushTree(t); } else if (!drag.paint) { drag.ex = t.x; drag.ey = t.y; } }
 });
 cv.addEventListener('pointerup', () => {
@@ -8304,7 +8850,7 @@ cv.addEventListener('pointerup', () => {
   }
   drag = null;
 });
-cv.addEventListener('pointerleave', () => { mouse.in = false; hoverEl.classList.add('hidden'); });
+cv.addEventListener('pointerleave', () => { if (cursorLocked) return; mouse.in = false; hoverEl.classList.add('hidden'); });
 function zoomStep(dir, sx = innerWidth / 2, sy = innerHeight / 2) {
   if (fireMapView) return;
   if (regionView) { if (dir > 0) closeRegion(); return; }
@@ -8317,7 +8863,7 @@ function centerOn(i, z) { if (z) cam.z = z; cam.x = (i % MW) * T + 4 - innerWidt
 function fitRegion() { let z = ZOOMS[0]; for (const zz of ZOOMS) if (MW * T * zz <= innerWidth - 20 && MH * T * zz <= innerHeight - 120) z = zz; centerOn(Math.floor(MH / 2) * MW + Math.floor(MW / 2), z); }
 function fitDistrict(m) { let z = ZOOMS[0]; for (const zz of ZOOMS) if (DW * T * zz <= innerWidth - 20 && DH * T * zz <= innerHeight - 120) z = zz; const cx = (m % RW) * DW + DW / 2, cy = (m / RW | 0) * DH + DH / 2; centerOn(Math.floor(cy) * MW + Math.floor(cx), z); }
 const camDistrict = () => districtOf((cam.x + innerWidth / 2 / cam.z) / T, (cam.y + innerHeight / 2 / cam.z) / T);
-cv.addEventListener('wheel', e => { e.preventDefault(); zoomStep(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY); }, {passive: false});
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomStep(e.deltaY < 0 ? 1 : -1, cursorLocked ? vCursor.x : e.clientX, cursorLocked ? vCursor.y : e.clientY); }, {passive: false});
 
 const keys = new Set();
 addEventListener('keydown', e => {
@@ -8335,7 +8881,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === ' ') spaceDown = false; keys.delete(k); });
 addEventListener('blur', () => keys.clear());
 function panEdge(dt) {
-  if (fireMapView) return;
+  if (fireMapView || cursorLocked) return;
   if (regionView || !mouse.in || pan) return;
   let dx = 0, dy = 0; if (mouse.x <= 0) dx = -1; else if (mouse.x >= innerWidth - 1) dx = 1; if (mouse.y <= 0) dy = -1; else if (mouse.y >= innerHeight - 1) dy = 1; if (!dx && !dy) return;
   const move = 520 * dt / cam.z; cam.x += dx * move; cam.y += dy * move; clampCam();
@@ -8393,6 +8939,18 @@ function makeIcon(id) {
     case 'path': grass(); drawPathTile(t, 0, 0, 6, 0); drawPathTile(t, 9, 0, 12, 0); drawPathTile(t, 0, 9, 3, 0); drawPathTile(t, 9, 9, 9, 0); break;
     case 'plaza': for (let k = 0; k < 4; k++) drawPlazaTile(t, (k & 1) * 9, (k >> 1) * 9, k === 1 ? 5 : 2); break;
     case 'tree': aw = ah = 9; grass(); drawTree(t, 0, 0, 1); break;
+    case 'pole': aw = ah = 9; grass();
+      t.fillStyle = '#22262f'; t.fillRect(4, 5, 2, 4);
+      t.fillStyle = '#9aa0ae'; t.fillRect(4, 1, 1, 7); t.fillRect(2, 2, 5, 1);
+      t.fillStyle = '#ffd75e'; t.fillRect(2, 1, 1, 1); t.fillRect(6, 1, 1, 1); break;
+    case 'tower': aw = ah = 27; grass();
+      t.fillStyle = '#5c6270'; t.fillRect(2, 2, 2, 23); t.fillRect(23, 2, 2, 23);
+      t.fillRect(4, 4, 19, 1); t.fillRect(4, 23, 19, 1);
+      t.fillStyle = '#8f95a4'; t.fillRect(4, 4, 1, 20); t.fillRect(22, 4, 1, 20); t.fillRect(2, 2, 23, 1); t.fillRect(2, 24, 23, 1);
+      t.fillStyle = '#ffd75e'; t.fillRect(13, 1, 1, 1); t.fillRect(13, 25, 1, 1); break;
+    case 'cable': aw = ah = 9; t.fillStyle = '#0b1118'; t.fillRect(0, 0, 9, 9);
+      t.fillStyle = '#b48a24'; t.fillRect(0, 4, 9, 1); t.fillRect(4, 0, 1, 9);
+      t.fillStyle = '#ffd75e'; t.fillRect(4, 4, 1, 1); break;
     case 'water': aw = ah = 9; t.fillStyle = '#2e6cb4'; t.fillRect(0, 0, 9, 9); t.fillStyle = '#68a2e0'; t.fillRect(1, 2, 3, 1); t.fillRect(5, 5, 3, 1); t.fillRect(2, 7, 2, 1); break;
     case 'land': aw = ah = 9; t.fillStyle = '#589c44'; t.fillRect(0, 0, 9, 9); t.fillStyle = '#d6c48c'; t.fillRect(0, 7, 9, 2); t.fillStyle = '#2e6cb4'; t.fillRect(0, 8, 9, 1); break;
     case 'district': aw = ah = 18; t.fillStyle = '#5ce08a'; t.fillRect(0, 0, 18, 18); t.fillStyle = '#5a9e45'; t.fillRect(3, 3, 12, 12); t.strokeStyle = '#ffffff'; t.lineWidth = 1; t.strokeRect(0.5, 0.5, 17, 17); break;
@@ -8422,6 +8980,7 @@ function showTip(el, id) {
   if (t.key) { const k = document.createElement('span'); k.style.color = 'var(--dim)'; k.textContent = ` [${t.key}]`; tipEl.append(k); }
   tipEl.append(document.createElement('br'), document.createTextNode(t.desc));
   if (t.stats) { const s = document.createElement('span'); s.className = 's'; s.textContent = t.stats; tipEl.append(document.createElement('br'), s); }
+  if (survivalMode()) { const lp = priceLabel(id); if (lp) { const p = document.createElement('span'); p.className = 's'; p.textContent = lp; tipEl.append(document.createElement('br'), p); } }
   tipEl.classList.remove('hidden');
   const r = el.getBoundingClientRect(), tr = tipEl.getBoundingClientRect();
   tipEl.style.left = Math.max(8, Math.min(innerWidth - tr.width - 8, r.left + r.width / 2 - tr.width / 2)) + 'px';
@@ -8505,6 +9064,10 @@ function openCat(cat) {
     b.append(icon(id));
     const nm = document.createElement('span'); nm.textContent = t.name; b.append(nm);
     if (t.stats) { const s = document.createElement('small'); s.textContent = t.stats.split(' · ')[0]; b.append(s); }
+    if (survivalMode()) {
+      const lp = priceLabel(id);
+      if (lp) { const p = document.createElement('small'); p.className = 'price'; p.textContent = lp; b.append(p); }
+    }
     if (t.key) { const k = document.createElement('kbd'); k.textContent = t.key; b.append(k); }
     b.onclick = () => setTool(id);
     b.onmouseenter = () => showTip(b, id); b.onmouseleave = hideTip;
@@ -8560,14 +9123,51 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => setSp
 let railViewAuto = false;
 function syncOverlayButtons() {
   document.querySelectorAll('#overlays button').forEach(b => b.classList.toggle('on', !!overlays[b.dataset.o]));
+  syncUnderLayers();
+}
+// The underground layer can show metro, electricity, or both. The picker only
+// appears while the layer itself is on.
+function syncUnderLayers() {
+  const box = document.getElementById('underLayers');
+  if (box) box.classList.toggle('hidden', !overlays.underground);
+  const metro = document.getElementById('underMetro'), pw = document.getElementById('underPower');
+  if (metro) metro.checked = underView.metro;
+  if (pw) pw.checked = underView.power;
 }
 function toggleOverlay(o) {
-  if (o === 'power') return;   // electricity is scaffolding only
   overlays[o] = !overlays[o];
   if (o === 'underground') railViewAuto = false;   // switched by hand: leave it alone
   syncOverlayButtons();
   if (o === 'heat') { document.getElementById('cong').classList.toggle('hidden', !overlays.heat); if (overlays.heat) { computeArea(); updateHotspots(); } }
 }
+{
+  const btn = document.getElementById('underLayersBtn'), menu = document.getElementById('underLayersMenu');
+  if (btn && menu) {
+    btn.onclick = e => { e.stopPropagation(); menu.classList.toggle('hidden'); };
+    document.addEventListener('pointerdown', e => {
+      const box = document.getElementById('underLayers');
+      if (box && !box.contains(e.target)) menu.classList.add('hidden');
+    });
+  }
+  for (const [id, key] of [['underMetro', 'metro'], ['underPower', 'power']]) {
+    const el = document.getElementById(id);
+    if (el) el.onchange = () => { underView[key] = el.checked; };
+  }
+}
+// Whether buildings need the grid is a world setting, kept in the save with the
+// rest of the rules.
+function syncPowerSetting() {
+  const el = document.getElementById('settingsPowerNeed');
+  if (el) el.checked = worldSettings.powerRequired !== false;
+}
+{
+  const el = document.getElementById('settingsPowerNeed');
+  if (el) el.onchange = () => {
+    worldSettings.powerRequired = el.checked;
+    if (typeof mapChanged === 'function') mapChanged();
+  };
+}
+
 // Worst spots: peaks of the area congestion field, at least 8 tiles apart.
 function updateHotspots() {
   const el = document.getElementById('hotList');
@@ -8607,16 +9207,24 @@ document.querySelectorAll('#overlays button').forEach(b => b.onclick = () => tog
 const menuEl = document.getElementById('menu');
 document.getElementById('menuBtn').onclick = () => menuEl.classList.toggle('hidden');
 const taxDlg = document.getElementById('taxDlg');
+function updateTaxNote() {
+  const el = document.getElementById('taxNote');
+  if (!el) return;
+  el.textContent = survivalMode()
+    ? `Treasury ${coinText(finance.coins)} coins · collected today ${coinText(finance.taxToday)} · about ${coinText(projectedHourlyTax())} per hour at these rates.`
+    : 'Sandbox: buildings and bulldozing are free. Tax figures are shown for information only.';
+}
 document.getElementById('taxBtn').onclick = () => {
   document.getElementById('taxSales').value = worldSettings.taxSales || 0;
   document.getElementById('taxIncome').value = worldSettings.taxIncome || 0;
   document.getElementById('taxSalesValue').textContent = `${worldSettings.taxSales || 0}%`;
   document.getElementById('taxIncomeValue').textContent = `${worldSettings.taxIncome || 0}%`;
+  updateTaxNote();
   taxDlg.classList.remove('hidden');
 };
 document.getElementById('taxClose').onclick = () => taxDlg.classList.add('hidden');
-document.getElementById('taxSales').oninput = e => { worldSettings.taxSales = +e.target.value; document.getElementById('taxSalesValue').textContent = `${e.target.value}%`; };
-document.getElementById('taxIncome').oninput = e => { worldSettings.taxIncome = +e.target.value; document.getElementById('taxIncomeValue').textContent = `${e.target.value}%`; };
+document.getElementById('taxSales').oninput = e => { worldSettings.taxSales = +e.target.value; document.getElementById('taxSalesValue').textContent = `${e.target.value}%`; updateTaxNote(); };
+document.getElementById('taxIncome').oninput = e => { worldSettings.taxIncome = +e.target.value; document.getElementById('taxIncomeValue').textContent = `${e.target.value}%`; updateTaxNote(); };
 // The page can't use confirm() everywhere it runs, so it asks in its own dialog.
 let confirmFn = null;
 function askConfirm(msg, fn) { document.getElementById('confirmMsg').textContent = msg; confirmFn = fn; confirmEl.classList.remove('hidden'); document.getElementById('confirmNo').focus(); }
@@ -8629,12 +9237,33 @@ menuEl.querySelectorAll('button').forEach(b => b.onclick = () => {
   else if (m === 'file') downloadSave();
   else if (m === 'newWorld') openWorldSetup();
   else if (m === 'worlds') openWorldList('game');
+  else if (m === 'settings') openSettingsDlg();
   else if (m === 'sound') openSoundDlg();
   else if (m === 'start') returnToStartScreen();
   else if (m === 'clearmap') { const d = camDistrict(); askConfirm(`Clear everything built in the ${DISTRICTS[d]} district?`, () => clearDistrict(d)); }
   else if (m === 'help') helpEl.classList.remove('hidden');
 });
 document.getElementById('helpClose').onclick = () => helpEl.classList.add('hidden');
+// Compact HUD: the top bar keeps only the clock, speeds, menu and this toggle.
+const HUD_KEY = SAVE_KEY + '.hud';
+let hudCollapsed = false;
+try { hudCollapsed = localStorage.getItem(HUD_KEY) === '1'; } catch (e) { /* defaults */ }
+function applyHudCollapse() {
+  document.body.classList.toggle('hud-compact', hudCollapsed);
+  const b = document.getElementById('hudToggle');
+  if (!b) return;
+  b.textContent = hudCollapsed ? '▣' : '⇱';
+  b.title = hudCollapsed ? 'Show the full HUD' : 'Collapse the HUD';
+  b.classList.toggle('on', hudCollapsed);
+}
+const hudToggleEl = document.getElementById('hudToggle');
+if (hudToggleEl) hudToggleEl.onclick = () => {
+  hudCollapsed = !hudCollapsed;
+  try { localStorage.setItem(HUD_KEY, hudCollapsed ? '1' : '0'); } catch (e) { /* private mode */ }
+  applyHudCollapse();
+  if (typeof layoutBottom === 'function') layoutBottom();
+};
+applyHudCollapse();
 document.getElementById('zOut').onclick = () => zoomStep(-1);
 document.getElementById('zIn').onclick = () => zoomStep(1);
 document.getElementById('zFit').onclick = () => { const d = camDistrict(); if (regionView) closeRegion(); fitDistrict(d); };
@@ -8745,6 +9374,7 @@ function select(sel) {
     html += row('Road access', 'ivRoad') + row('Walk score', 'ivWalk') + row('Cars heading here', 'ivIncoming');
     html += row('District', 'ivDistrict');
     if (d.homes) html += row('Job mood', 'ivMoodJob') + row('Transport mood', 'ivMoodRide') + row('Home mood', 'ivMoodHome') + row('Health mood', 'ivMoodHealth') + row('Birth mood', 'ivMoodBirth') + row('Local mood', 'ivMoodLocal') + row('Parks & green', 'ivMoodGreen') + row('Quiet', 'ivMoodQuiet') + row('Clean air', 'ivMoodAir') + row('Local safety', 'ivMoodSafety') + row('Health care nearby', 'ivMoodCare');
+    if (worldSettings.powerRequired) html += row('Electricity', 'ivGrid');
     if (POWER_REQ[b.type]) html += row('Power output', 'ivPower') + row('Needs', 'ivPowerNeed');
     }
     html += `<div class="btns"><button class="danger" id="iDel">Bulldoze</button></div>`;
@@ -8770,7 +9400,12 @@ function select(sel) {
   if (sel.kind === 'bld') ic.append(icon('b:' + B(sel.id).type));
   else ic.append(icon(sel.kind === 'light' ? 'light' : sel.kind === 'crossing' ? 'gate' : overpass[sel.i] ? 'overpass' : tile[sel.i] === 2 ? 'highway' : oneway[sel.i] ? 'oneway' : walkway[sel.i] ? 'road' : 'country'));
   document.getElementById('iClose').onclick = () => select(null);
-  if (sel.kind === 'bld') document.getElementById('iDel').onclick = () => { const b = B(sel.id); if (b) { removeBuilding(b); mapChanged(); } select(null); };
+  if (sel.kind === 'bld') document.getElementById('iDel').onclick = () => {
+    const b = B(sel.id); if (!b) return;
+    const fee = demolishBuildingPrice(b);
+    if (!spendCoins(fee)) { toast(`Demolishing this costs ${fee} coins.`); return; }
+    removeBuilding(b); mapChanged(); select(null);
+  };
   if (sel.kind === 'light') {
     const L = lights.get(sel.i);
     const bind = (id, key, lab) => { const el = document.getElementById(id); el.oninput = () => { L[key] = +el.value; document.getElementById(lab).textContent = el.value + 's'; }; };
@@ -8796,9 +9431,9 @@ function select(sel) {
 function buildRoadButtons() {
   const i = selection.i, box = document.getElementById('iRoadBtns');
   box.innerHTML = '';
-  const btn = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { fn(); markTiles([i]); mapChanged(); if (selection) select(lights.has(i) ? {kind: 'light', i} : isRoad(i) ? {kind: 'road', i} : null); }; box.append(b); };
-  if (deg[i] >= 3 && !lights.has(i) && !overpass[i]) btn('Add traffic light', () => lights.set(i, {ns: 8, ew: 8, off: 0}));
-  if (deg[i] === 4) btn(overpass[i] ? 'Remove overpass' : 'Make overpass', () => { overpass[i] = overpass[i] ? 0 : 1; lights.delete(i); });
+  const btn = (label, fn, cost = 0) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { if (cost && !spendCoins(cost)) { toast(`That costs ${cost} coins.`); return; } fn(); markTiles([i]); mapChanged(); if (selection) select(lights.has(i) ? {kind: 'light', i} : isRoad(i) ? {kind: 'road', i} : null); }; box.append(b); };
+  if (deg[i] >= 3 && !lights.has(i) && !overpass[i]) btn('Add traffic light', () => lights.set(i, {ns: 8, ew: 8, off: 0}), TOOL_PRICE.light.flat);
+  if (deg[i] === 4) btn(overpass[i] ? 'Remove overpass' : 'Make overpass', () => { overpass[i] = overpass[i] ? 0 : 1; lights.delete(i); }, overpass[i] ? 0 : TOOL_PRICE.overpass.flat);
   if (tile[i] === 1) {
     btn(walkway[i] ? 'Remove sidewalks' : 'Add sidewalks', () => { walkway[i] = walkway[i] ? 0 : 1; });
     btn(oneway[i] ? 'Rotate one-way ↻' : 'Make one-way', () => { oneway[i] = oneway[i] ? oneway[i] % 4 + 1 : 2; });
@@ -8806,7 +9441,7 @@ function buildRoadButtons() {
     btn('Upgrade to highway', () => { tile[i] = 2; oneway[i] = 0; walkway[i] = 0; });
   } else btn('Downgrade to street', () => { tile[i] = 1; walkway[i] = 1; });
   const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Bulldoze';
-  del.onclick = () => { tile[i] = 0; oneway[i] = 0; walkway[i] = 0; overpass[i] = 0; lights.delete(i); markTiles([i]); mapChanged(); select(null); };
+  del.onclick = () => { if (!spendCoins(DEMOLISH_TILE)) { toast(`Bulldozing costs ${DEMOLISH_TILE} coins.`); return; } tile[i] = 0; oneway[i] = 0; walkway[i] = 0; overpass[i] = 0; lights.delete(i); markTiles([i]); mapChanged(); select(null); };
   box.append(del);
 }
 // A crossing can only carry a gate where the rails run straight across the
@@ -8819,7 +9454,8 @@ function buildCrossButtons() {
     const b = document.createElement('button');
     b.textContent = gates.has(i) ? 'Remove crossing gate' : 'Add crossing gate';
     b.onclick = () => {
-      if (gates.has(i)) { gates.delete(i); gateOff[i] = 1; } else { gateOff[i] = 0; gates.add(i); }
+      if (gates.has(i)) { gates.delete(i); gateOff[i] = 1; }
+      else { if (!spendCoins(TOOL_PRICE.gate.flat)) { toast(`A crossing gate costs ${TOOL_PRICE.gate.flat} coins.`); return; } gateOff[i] = 0; gates.add(i); }
       mapChanged(); select({kind: 'crossing', i});
     };
     box.append(b);
@@ -8891,8 +9527,11 @@ function updateInspector() {
       setT('ivAdMood', e.count ? `${e.mood >= 0 ? '+' : ''}${Math.round(e.mood * 100)} pts` : 'no health ad nearby');
       setT('ivAdRisk', e.count ? `${e.risk >= 0 ? '+' : ''}${Math.round(e.risk * 100)}%` : '-');
     }
+    if (worldSettings.powerRequired) setT('ivGrid', b.powered ? 'connected' : 'not connected');
     if (POWER_REQ[b.type]) {
-      setT('ivPower', POWER_REQ[b.type].out + ' MW (not wired up yet)');
+      const plant = power.plants.find(p => p.id === b.id);
+      const wired = !!(plant && plant.wired);
+      setT('ivPower', (wired ? POWER_REQ[b.type].out : 0) + ' MW' + (wired ? '' : ' (needs a heavy-duty pole)'));
       setT('ivPowerNeed', powerReqMet(b.type) ? 'met' : 'missing ' + powerGap(b.type));
     }
   } else if (s.kind === 'light') {
@@ -8959,7 +9598,7 @@ function hud(dt) {
   sunCtx.fillRect(2, 2, 5, 5); sunCtx.fillRect(3, 1, 3, 7); sunCtx.fillRect(1, 3, 7, 3);
   if (night) { sunCtx.fillStyle = '#1b2034'; sunCtx.fillRect(4, 1, 4, 5); }
   let jobs = 0, employed = 0, moodSum = 0, sleep = 0;
-  for (const b of buildings.values()) { jobs += BT[b.type].jobs; sleep += b.asleep; }
+  for (const b of buildings.values()) { if (operates(b)) jobs += BT[b.type].jobs; sleep += b.asleep; }
   for (const a of agents) { if (a.job) employed++; moodSum += a.mood; }
   setT('sPop', agents.length);
   setT('sJobs', `${employed}/${jobs}`);
@@ -8970,7 +9609,11 @@ function hud(dt) {
   const avg = stats.trips.length ? stats.trips.reduce((s, v) => s + v, 0) / stats.trips.length : 0;
   setT('sTrip', stats.trips.length ? `${Math.round(avg)} min` : '-');
   setT('sWx', weatherNow().name);
-  setT('sPow', `${power.capacity}/${power.demand}`);
+  setT('sPow', `${power.served}/${power.demand}`);
+  const coinChip = document.getElementById('coinChip');
+  if (coinChip) coinChip.classList.toggle('hidden', !survivalMode());
+  setT('sCoins', coinText(finance.coins));
+  updateTaxNote();
   setT('gTi', Math.round(stats.ti * 100) + '%');
   setT('gWait', Math.round(stats.wait || 0));
   setT('gFail', stats.frustrated);
@@ -9026,6 +9669,8 @@ function updateHover() {
       if (d.cap) txt += ` · parked ${b.cars}/${d.cap}`;
       if (b.road < 0 && b.walk < 0) txt += ' · NO ACCESS';
     }
+  } else if (poleOn[i] || towerAt[i] >= 0) {
+    txt = towerAt[i] >= 0 ? 'Heavy-duty power pole · 10-block reach' : 'Power pole · 5-block reach';
   } else if (isRoad(i)) {
     txt = (overpass[i] ? 'Overpass' : deg[i] >= 3 ? (lights.has(i) ? 'Signal' : 'Intersection') : trackOn[i] ? 'Level crossing' : tile[i] === 2 ? (autoOw[i] ? 'Highway (2 lanes)' : 'Highway') : water[i] ? 'Bridge' : oneway[i] ? 'One-way' : walkway[i] ? 'Street' : 'Country road') + ' · ' + heatLabel(heat[i]);
     if (connections.includes(i)) txt += ' · leaves the region';
@@ -9163,6 +9808,9 @@ musicChipEl.onclick = musicToggle;
 // Live effects
 // ---------------------------------------------------------------------
 const SFX_KEY = SAVE_KEY + '.fx';
+// Ten engine pitches. Every car voice is tuned to the pitch of the car it is
+// following, so a street sounds like separate engines rather than one hum.
+const CAR_HZ = [62, 71, 81, 92, 104, 117, 131, 146, 162, 179];
 const SFX = {
   ctx: null,
   master: null,
@@ -9189,12 +9837,13 @@ function sfxRender() {
   sfxChipEl.classList.toggle('on', SFX.on);
   sfxChipEl.title = SFX.on ? 'City sounds on: weather, vehicles and aircraft' : 'City sounds off';
 }
-sfxChipEl.onclick = () => {
+function sfxToggle() {
   SFX.on = !SFX.on;
   if (SFX.master) SFX.master.gain.setTargetAtTime(SFX.on ? 0.9 : 0, SFX.ctx.currentTime, 0.08);
   sfxRender();
   sfxSave();
-};
+}
+sfxChipEl.onclick = sfxToggle;
 
 // Pink-ish noise: a little darker than white noise, which is what wind, rain and
 // engines actually sound like. One buffer is shared by every looping source.
@@ -9254,7 +9903,12 @@ function noiseBand(ctx, buf, type, freq, q, out, level = 1) {
 function buildSfx(ctx) {
   const master = ctx.createGain();
   master.gain.value = SFX.on ? 0.9 : 0;
-  master.connect(ctx.destination);
+  // Ten cars can each contribute an engine voice, so a jam is a lot of summed
+  // signal. A gentle limiter keeps that from clipping the whole city mix.
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -14; limiter.knee.value = 12; limiter.ratio.value = 4;
+  limiter.attack.value = 0.004; limiter.release.value = 0.15;
+  master.connect(limiter); limiter.connect(ctx.destination);
   SFX.master = master;
   // Two groups under the master, so the sliders scale whole families at once.
   const vehicles = ctx.createGain(), weather = ctx.createGain();
@@ -9290,11 +9944,19 @@ function buildSfx(ctx) {
     }
     return bus;
   };
-  // Cars: a running note over the body makes them stand out from the general hum.
-  V.car = engine(68, 330, 700, 0.22, 0);
-  const carNote = ctx.createOscillator(); carNote.type = 'triangle'; carNote.frequency.value = 186;
-  const carNoteG = ctx.createGain(); carNoteG.gain.value = 0.11;
-  carNote.connect(carNoteG); carNoteG.connect(V.car.gain); carNote.start();
+  // Cars: ten short engine voices, one per pitch. The mix assigns the nearest
+  // cars on screen to these voices, so each car is heard on its own and the
+  // pool changes as traffic moves rather than smearing into a crowd.
+  V.cars = [];
+  for (let k = 0; k < CAR_HZ.length; k++) {
+    const bus = mkBus(ctx, vehicles);
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = CAR_HZ[k];
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 330 + k * 26; lp.Q.value = 1.0;
+    const og = ctx.createGain(); og.gain.value = 0.26;
+    osc.connect(lp); lp.connect(og); og.connect(bus.gain); osc.start();
+    noiseBand(ctx, noise, 'bandpass', 620 + k * 34, 1.0, bus.gain, 0.16);
+    V.cars.push({...bus, osc, base: CAR_HZ[k]});
+  }
   // Buses and trucks: lower and lumpier, the way a diesel idles.
   V.heavy = engine(42, 210, 300, 0.34, 2.6);
   // Rail: only a quiet wheel rumble underneath, so the joint clacks below are
@@ -9320,10 +9982,10 @@ function buildSfx(ctx) {
   SFX.planeWhine = whine;
 }
 
-function setBus(v, level, pan) {
+function setBus(v, level, pan, tau = 0.14) {
   const t = SFX.ctx.currentTime;
-  v.gain.gain.setTargetAtTime(level, t, 0.14);
-  if (v.pan) v.pan.pan.setTargetAtTime(clamp(pan, -1, 1), t, 0.2);
+  v.gain.gain.setTargetAtTime(level, t, tau);
+  if (v.pan) v.pan.pan.setTargetAtTime(clamp(pan, -1, 1), t, Math.min(0.2, tau * 1.4));
 }
 
 // A car horn: two detuned brassy tones with a slight pitch droop, run through a
@@ -9498,6 +10160,7 @@ function strikeFire(tx, ty) {
 }
 function stormAudioStep(now) {
   if (!gameActive) return;
+  if (dev.pauseSounds && typeof tps !== 'undefined' && tps <= 0) return;
   for (let k = stormBolts.length - 1; k >= 0; k--) if (now > stormBolts[k].at + 400) stormBolts.splice(k, 1);
   if (!weatherCells.length) return;
   const p = cameraTile();
@@ -9544,7 +10207,11 @@ function audioStart() {
 // running yet, so the start screen is not scored with traffic from a paused city.
 function sfxSilence() {
   if (!SFX.ctx) return;
-  for (const k in SFX.voices) setBus(SFX.voices[k], 0, 0);
+  for (const k in SFX.voices) {
+    const v = SFX.voices[k];
+    if (Array.isArray(v)) for (const s of v) setBus(s, 0, 0, 0.06);
+    else setBus(v, 0, 0);
+  }
 }
 
 // The audible neighbourhood is tied to what is on screen: a wider view hears
@@ -9562,6 +10229,9 @@ function audioFrame(dt) {
   SFX.acc = 0;
   const V = SFX.voices;
   if (!gameActive) { sfxSilence(); return; }
+  // A paused city is silent when the setting asks for it. Weather and one-shots
+  // are included, so pausing doesn't leave rain playing over a frozen map.
+  if (dev.pauseSounds && typeof tps !== 'undefined' && tps <= 0) { sfxSilence(); return; }
   const ctx = SFX.ctx;
   const z = cam.z;
   const halfW = Math.max(1, innerWidth / 2 / z), halfH = Math.max(1, innerHeight / 2 / z);
@@ -9599,20 +10269,34 @@ function audioFrame(dt) {
 
   if (z >= 1.5) {
     let n = 0;
+    const top = [];
     for (const c of cars) {
       if (c.dead) continue;
       const s = near(c.x, c.y);
       if (!s) continue;
       if (c.bus || c.truck) { if (z >= 2.4) { heavyW += s.w * (c.bus ? 1.6 : 1.3); heavyP += s.p * s.w; } }
-      else { carW += s.w; carP += s.p * s.w; }
+      else {
+        carW += s.w; carP += s.p * s.w;
+        // Keep the ten loudest cars in view; each gets its own engine voice.
+        if (top.length < V.cars.length) { top.push({c, w: s.w, p: s.p}); top.sort((a, b) => b.w - a.w); }
+        else if (s.w > top[top.length - 1].w) { top[top.length - 1] = {c, w: s.w, p: s.p}; top.sort((a, b) => b.w - a.w); }
+      }
       if (++n > 1400) break;
     }
-    // Exponential loudness: one nearby car is clearly audible and a traffic jam
-    // does not simply hit the ceiling in a straight line.
-    setBus(V.car, 0.80 * (1 - Math.exp(-carW * 1.1)) * fx.car, carW ? carP / carW * 0.75 : 0);
     setBus(V.heavy, 0.70 * (1 - Math.exp(-heavyW * 1.2)) * fx.heavy, heavyW ? heavyP / heavyW * 0.75 : 0);
+    for (let k = 0; k < V.cars.length; k++) {
+      const v = V.cars[k], hit = top[k];
+      if (!hit) { setBus(v, 0, 0, 0.05); continue; }
+      const id = (hit.c.id >>> 0);
+      // Ten engine pitches, one per car, drifting slowly on a Perlin field so a
+      // car never sits on a fixed note but never warbles either.
+      const drift = 0.88 + 0.24 * vnoise(now / 5200 + k * 2.7, (id % 13) * 1.7, 0x2f8a);
+      v.osc.frequency.setTargetAtTime(CAR_HZ[id % CAR_HZ.length] * drift, ctx.currentTime, 0.45);
+      setBus(v, 0.12 * Math.min(1, hit.w * 3) * fx.car, hit.w ? hit.p * 0.8 : 0, 0.05);
+    }
   } else {
-    setBus(V.car, 0, 0); setBus(V.heavy, 0, 0);
+    for (const v of V.cars) setBus(v, 0, 0, 0.05);
+    setBus(V.heavy, 0, 0);
   }
 
   if (z >= 1.9) {
@@ -9689,6 +10373,7 @@ function applyMixUI() {
 }
 function openSoundDlg() {
   applyMixUI();
+  applyDevUI();
   const dlg = document.getElementById('soundDlg');
   if (dlg) dlg.classList.remove('hidden');
 }
@@ -9719,40 +10404,82 @@ if (soundCloseEl) soundCloseEl.onclick = () => document.getElementById('soundDlg
 // Developer mode: per-effect sound trims plus simulation tick tools
 // ---------------------------------------------------------------------
 const DEV_KEY = SAVE_KEY + '.dev';
-const dev = {on: false};
+const dev = {on: false, pauseSounds: true};
 function devLoad() {
   try {
     const s = JSON.parse(localStorage.getItem(DEV_KEY));
-    if (s && typeof s === 'object') dev.on = s.on === true;
+    if (s && typeof s === 'object') {
+      dev.on = s.on === true;
+      dev.pauseSounds = s.pauseSounds !== false;
+    }
   } catch (e) { /* defaults */ }
 }
 function devSave() {
-  try { localStorage.setItem(DEV_KEY, JSON.stringify({on: dev.on})); } catch (e) { /* private mode */ }
+  try { localStorage.setItem(DEV_KEY, JSON.stringify({on: dev.on, pauseSounds: dev.pauseSounds})); } catch (e) { /* private mode */ }
 }
 function devSyncTps() {
   const el = document.getElementById('devTps');
   if (el && document.activeElement !== el && +el.value !== tps) el.value = tps;
 }
 function applyDevUI() {
-  const chk = document.getElementById('soundDev');
+  const chk = document.getElementById('settingsDev');
+  const pause = document.getElementById('settingsPauseSounds');
   const levels = document.getElementById('fxLevels');
   if (chk) chk.checked = dev.on;
+  if (pause) pause.checked = dev.pauseSounds;
   if (levels) levels.classList.toggle('hidden', !dev.on);
+  // The Settings dialog owns the sound switches; the HUD chips are shortcuts to
+  // the same state, so both are brought in line whenever the dialog opens.
+  const musicChk = document.getElementById('settingsMusic'), sfxChk = document.getElementById('settingsSfx');
+  if (musicChk) musicChk.checked = music.enabled;
+  if (sfxChk) sfxChk.checked = SFX.on;
+  if (typeof syncViewSettingsUI === 'function') syncViewSettingsUI();
+}
+function openSettingsDlg() {
+  applyDevUI();
+  if (typeof syncPowerSetting === 'function') syncPowerSetting();
+  const dlg = document.getElementById('settingsDlg');
+  if (dlg) dlg.classList.remove('hidden');
 }
 // Called every frame by main.js: the tools only exist while a game is running.
 function devFrame() {
-  const panel = document.getElementById('devPanel');
-  if (!panel) return;
+  const tools = document.getElementById('devTools');
+  if (!tools) return;
   const show = dev.on && gameActive && !document.body.classList.contains('menu-screen');
-  panel.classList.toggle('hidden', !show);
+  tools.classList.toggle('hidden', !show);
   if (show) devSyncTps();
 }
-const soundDevEl = document.getElementById('soundDev');
-if (soundDevEl) soundDevEl.onchange = () => {
-  dev.on = soundDevEl.checked;
+const settingsDevEl = document.getElementById('settingsDev');
+if (settingsDevEl) settingsDevEl.onchange = () => {
+  dev.on = settingsDevEl.checked;
   devSave();
   applyDevUI();
 };
+const settingsPauseEl = document.getElementById('settingsPauseSounds');
+if (settingsPauseEl) settingsPauseEl.onchange = () => {
+  dev.pauseSounds = settingsPauseEl.checked;
+  devSave();
+};
+const settingsMusicEl = document.getElementById('settingsMusic');
+if (settingsMusicEl) settingsMusicEl.onchange = () => {
+  if (music.enabled !== settingsMusicEl.checked) musicToggle();
+};
+const settingsSfxEl = document.getElementById('settingsSfx');
+if (settingsSfxEl) settingsSfxEl.onchange = () => {
+  if (SFX.on !== settingsSfxEl.checked) sfxToggle();
+};
+// The volume mix keeps its own dialog; Settings opens it rather than repeating
+// every slider.
+const settingsSoundEl = document.getElementById('settingsSound');
+if (settingsSoundEl) settingsSoundEl.onclick = () => {
+  const dlg = document.getElementById('settingsDlg');
+  if (dlg) dlg.classList.add('hidden');
+  openSoundDlg();
+};
+const settingsCloseEl = document.getElementById('settingsClose');
+if (settingsCloseEl) settingsCloseEl.onclick = () => document.getElementById('settingsDlg').classList.add('hidden');
+const startSettingsEl = document.getElementById('startSettings');
+if (startSettingsEl) startSettingsEl.onclick = openSettingsDlg;
 const devTickEl = document.getElementById('devTick');
 if (devTickEl) devTickEl.onclick = () => {
   if (!gameActive) return;
@@ -9794,10 +10521,12 @@ addEventListener('keydown', audioUnlock, true);
 // =====================================================================
 function clearWorld(keepClock) {
   tile.fill(0); water.fill(0); tree.fill(0); platform.fill(0); oneway.fill(0); walkway.fill(0); bldAt.fill(0); heat.fill(0); heatAcc.fill(0); resv.fill(0); overpass.fill(0); rail.fill(0); railOn.fill(0); track.fill(0); trackOn.fill(0); trackWide.fill(0); gateOff.fill(0);
+  poleOn.fill(0); cableOn.fill(0); towerAt.fill(-1); towers.clear(); powerCover.fill(0);
   lights.clear(); gates.clear(); buildings.clear(); charredBuildings.clear(); carById.clear(); chunks.clear();
   districts.clear(); districtLayer.fill(0); nextDid = 1; markDistrictsDirty(); units = []; incidents.length = 0; wrecks.length = 0;
   roadClosed.fill(0); streetClosures.clear();
-  power.plants = []; power.capacity = 0; power.demand = 0;
+  power.plants = []; power.capacity = 0; power.demand = 0; power.served = 0; power.poles = 0; power.towers = 0; power.cables = 0; power.unpowered = 0;
+  resetFinance(0);
   agents = []; cars = []; peds = []; planes = []; boats = []; metros = []; ships = []; freight = []; connections = []; busWait.clear(); metroWait.clear();
   if (typeof resetLogistics === 'function') resetLogistics();
   nextBid = 1; nextAid = 1; nextCid = 1;
@@ -11217,7 +11946,9 @@ function serialize() {
   const gw = new Uint8Array(N), gt = new Uint8Array(N); genTerrainInto(worldSeed, gw, gt);
   const savedBuildings = [...buildings.values()];
   return {v: 5, gen: worldGenVersion, seed: worldSeed, t: Math.round(gameMin), settings: {...worldSettings}, tax: {sales: worldSettings.taxSales || 0, income: worldSettings.taxIncome || 0}, resources: {...resources},
+    fin: [finance.coins, finance.earned, finance.spent, finance.taxCollected, finance.taxToday, finance.day],
     tile: rle(tile), platform: rle(platform), oneway: rle(oneway), overpass: rle(overpass), walkway: rle(walkway), rail: rle(railOn), track: rle(trackOn), track2: rle(trackWide), sig: rle(sigNode),
+    poles: rle(poleOn), cables: rle(cableOn), towers: [...towers.keys()],
     water: diffEnc(water, gw), tree: diffEnc(tree, gt, i => tile[i] || bldAt[i]),
     lights: [...lights].map(([i, L]) => [i, L.ns, L.ew, Math.round(L.off)]),
     gates: [...gates], gateOff: listFlags(gateOff),
@@ -11278,13 +12009,18 @@ function loadData(d) {
   if (Array.isArray(d.gateOff) && d.gateOff.some(i => !isInt(i, 0, N - 1))) throw new Error(BAD);
   if (d.state !== undefined && (!Array.isArray(d.state) || d.state.length > d.b.length)) throw new Error(BAD);
   if (d.resources !== undefined && (!d.resources || typeof d.resources !== 'object' || Array.isArray(d.resources) || Object.values(d.resources).some(v => !Number.isFinite(v) || v < 0 || v > 1e12))) throw new Error(BAD);
+  if (d.fin !== undefined && (!Array.isArray(d.fin) || d.fin.length > 8 || d.fin.some(v => !Number.isFinite(v) || v < 0 || v > 1e15))) throw new Error(BAD);
   // rail and track were added after the first v5 saves, so they may be missing:
   // an old region simply has no tunnels or tracks until you draw some
   if (d.rail !== undefined && (typeof d.rail !== 'string' || d.rail.length > 5e6)) throw new Error(BAD);
   if (d.track !== undefined && (typeof d.track !== 'string' || d.track.length > 5e6)) throw new Error(BAD);
   if (d.track2 !== undefined && (typeof d.track2 !== 'string' || d.track2.length > 5e6)) throw new Error(BAD);
   if (d.sig !== undefined && (typeof d.sig !== 'string' || d.sig.length > 5e6)) throw new Error(BAD);
+  if (d.poles !== undefined && (typeof d.poles !== 'string' || d.poles.length > 5e6)) throw new Error(BAD);
+  if (d.cables !== undefined && (typeof d.cables !== 'string' || d.cables.length > 5e6)) throw new Error(BAD);
+  if (d.towers !== undefined && (!Array.isArray(d.towers) || d.towers.length > N || d.towers.some(i => !isInt(i, 0, N - 1) || i % MW < 1 || i % MW > MW - 2 || ((i / MW) | 0) < 1 || ((i / MW) | 0) > MH - 2))) throw new Error(BAD);
   const nt = new Uint8Array(N), npl = new Uint8Array(N), no = new Uint8Array(N), nov = new Uint8Array(N), nw = new Uint8Array(N), nwa = new Uint8Array(N), ntr = new Uint8Array(N), nra = new Uint8Array(N), ntk = new Uint8Array(N), ntw = new Uint8Array(N), nsig = new Uint8Array(N);
+  const npole = new Uint8Array(N), ncable = new Uint8Array(N);
   unrleInto(d.tile, nt, 4);
   if (d.platform !== undefined && typeof d.platform !== 'string') throw new Error(BAD);
   if (typeof d.platform === 'string') unrleInto(d.platform, npl, 3);
@@ -11293,6 +12029,8 @@ function loadData(d) {
   if (typeof d.track === 'string') unrleInto(d.track, ntk, 1);
   if (typeof d.track2 === 'string') unrleInto(d.track2, ntw, 2);
   if (typeof d.sig === 'string') unrleInto(d.sig, nsig, 1);
+  if (typeof d.poles === 'string') unrleInto(d.poles, npole, 1);
+  if (typeof d.cables === 'string') unrleInto(d.cables, ncable, 1);
   genTerrainInto(d.seed, nwa, ntr, genVersion); applyDiff(d.water, nwa, 1); applyDiff(d.tree, ntr, TREE_MAXV);
   for (const e of d.b) if (!Array.isArray(e) || !hasType(e[0]) || !isInt(e[1], 0, MW - 1) || !isInt(e[2], 0, MH - 1) || !isInt(e[3], 0, 4294967295) || (e[4] !== undefined && !isInt(e[4], 1, 1e9))) throw new Error(BAD);
   if (Array.isArray(d.charred)) for (const e of d.charred) if (!Array.isArray(e) || !hasType(e[0]) || !isInt(e[1], 0, MW - 1) || !isInt(e[2], 0, MH - 1) || !isInt(e[3], 0, 4294967295) || (e[4] !== undefined && !isInt(e[4], 1, 1e9))) throw new Error(BAD);
@@ -11302,6 +12040,8 @@ function loadData(d) {
   worldSeed = d.seed;
   worldGenVersion = genVersion;
   tile.set(nt); platform.set(npl); oneway.set(no); overpass.set(nov); walkway.set(nw); water.set(nwa); tree.set(ntr); railOn.set(nra); trackOn.set(ntk); trackWide.set(ntw); sigNode.set(nsig);
+  poleOn.set(npole); cableOn.set(ncable);
+  for (const ci of (Array.isArray(d.towers) ? d.towers : [])) if (towerAt[ci] < 0) addTower(ci);
   // Lanes remembered for a tile that no longer carries track would confuse the
   // linker, so drop them.
   for (let i = 0; i < N; i++) if (!trackOn[i]) trackWide[i] = 0;
@@ -11389,6 +12129,11 @@ function loadData(d) {
     placement: PLACEMENT_POLICIES.includes(settings.placement) ? settings.placement : 'requireEverything',
     taxSales: Number.isFinite(settings.taxSales) ? clamp(settings.taxSales, 0, 30) : Number.isFinite(d.tax?.sales) ? clamp(d.tax.sales, 0, 30) : 0,
     taxIncome: Number.isFinite(settings.taxIncome) ? clamp(settings.taxIncome, 0, 50) : Number.isFinite(d.tax?.income) ? clamp(d.tax.income, 0, 50) : 0,
+    // Worlds saved before the grid existed were built without it, so they keep
+    // running: only a save that actually recorded the setting can require power.
+    powerRequired: Object.prototype.hasOwnProperty.call(settings, 'powerRequired') ? !!settings.powerRequired : false,
+    // Saves written before survival existed are sandbox worlds and stay free.
+    mode: settings.mode === 'survival' ? 'survival' : 'sandbox',
   };
   freightLines = [];
   nextLineId = 1;
@@ -11402,6 +12147,13 @@ function loadData(d) {
     nextLineId = Math.max(nextLineId, id + 1);
   }
   gameMin = isInt(d.t, 0, 1e9) ? d.t : 6.5 * 60;
+  const fin = Array.isArray(d.fin) ? d.fin : [];
+  finance.coins = Number.isFinite(fin[0]) ? fin[0] : survivalMode() ? SURVIVAL_START_COINS : 0;
+  finance.earned = Number.isFinite(fin[1]) ? fin[1] : 0;
+  finance.spent = Number.isFinite(fin[2]) ? fin[2] : 0;
+  finance.taxCollected = Number.isFinite(fin[3]) ? fin[3] : 0;
+  finance.taxToday = Number.isFinite(fin[4]) ? fin[4] : 0;
+  finance.day = Math.floor(gameMin / 1440);
   finishWorld();
   // Saves made before the live snapshot existed simply skip it and build the
   // city the old way, rather than refusing to open.
@@ -11409,6 +12161,9 @@ function loadData(d) {
     try { restoreLiveState(d.live); }
     catch (e) { console.warn('Could not restore the saved population; the city will rebuild it.', e); }
   }
+  // Restored people may hold jobs in buildings the grid does not reach; settle
+  // the powered flags and drop those jobs before play resumes.
+  computePower();
   if (Array.isArray(d.cam) && d.cam.length === 3 && d.cam.every(Number.isFinite) && ZOOMS.includes(d.cam[2])) { cam.x = d.cam[0]; cam.y = d.cam[1]; cam.z = d.cam[2]; }
   zoomTo(cam.z, 0, 0);
 }
@@ -11744,7 +12499,7 @@ function collectCityStats() {
     built++;
     const d = BT[b.type];
     homes += d.homes || 0;
-    jobSlots += d.jobs || 0;
+    if (operates(b)) jobSlots += d.jobs || 0;
     asleep += b.asleep || 0;
     byCat[d.cat] = (byCat[d.cat] || 0) + 1;
     byType[b.type] = (byType[b.type] || 0) + 1;
@@ -11846,6 +12601,7 @@ function collectCityStats() {
         ['World', statWorldName()],
         ['Seed', String(worldSeed)],
         ['Difficulty', worldSettings.difficulty],
+        ['Game mode', survivalMode() ? 'Survival' : 'Sandbox'],
         ['Building requirements', worldSettings.placement === 'lenientRoads' ? 'roads can be missing' : 'require everything'],
         ['Day', String(statDay())],
         ['Clock', statClock()],
@@ -11986,7 +12742,10 @@ function collectCityStats() {
         ['Projected sales tax / day', countText(Math.round(agents.length * ((worldSettings.taxSales || 0) / 100) * 20)) + ' coins'],
         ['Projected income tax / day', countText(Math.round(employed * ((worldSettings.taxIncome || 0) / 100) * 40)) + ' coins'],
         ['Projected tax revenue / day', countText(Math.round(taxesDaily)) + ' coins'],
-        ['Treasury', 'not collected yet'],
+        ['Treasury', survivalMode() ? coinText(finance.coins) + ' coins' : 'unlimited (sandbox)'],
+        ['Tax collected today', countText(Math.round(finance.taxToday)) + ' coins'],
+        ['Tax collected all time', countText(Math.round(finance.taxCollected)) + ' coins'],
+        ['Spent on construction', countText(Math.round(finance.spent)) + ' coins'],
       ],
     },
     {
@@ -12019,8 +12778,15 @@ function collectCityStats() {
       rows: [
         ['Capacity', countText(power.capacity) + ' MW'],
         ['Demand', countText(power.demand) + ' MW'],
+        ['Supplied', countText(power.served) + ' MW'],
+        ['Buildings without power', countText(power.unpowered)],
+        ['Standard poles', countText(power.poles)],
+        ['Heavy-duty poles', countText(power.towers)],
+        ['Cable tiles', countText(power.cables)],
+        ['Electricity required', worldSettings.powerRequired === false ? 'no' : 'yes'],
         ['Reserve', (power.capacity - power.demand >= 0 ? '+' : '') + countText(power.capacity - power.demand) + ' MW'],
         ['Plants', countText(power.plants.length)],
+        ['Plants on the grid', countText(power.plants.filter(p => p.wired).length)],
         ['Wood plants', countText(plants.woodPlant || 0)],
         ['Coal plants', countText(plants.coalPlant || 0)],
         ['Gas plants', countText(plants.gasPlant || 0)],
@@ -12315,10 +13081,6 @@ function createSelectedWorld() {
   const seedInput = document.getElementById('worldSeedInput');
   const seedText = seedInput.value.trim();
   const error = document.getElementById('worldSetupError');
-  if (setupMode !== 'sandbox') {
-    error.textContent = 'Survival mode is still in development.';
-    return;
-  }
   if (seedText && !/^\d+$/.test(seedText)) {
     error.textContent = 'Enter a whole number from 0 to 1,000,000,000.';
     seedInput.focus();
@@ -12343,8 +13105,15 @@ function createSelectedWorld() {
     return;
   }
   try {
-    worldSettings = {difficulty: setupDifficulty, placement: setupPlacement, taxSales: 0, taxIncome: 0};
+    const survival = setupMode === 'survival';
+    worldSettings = {
+      difficulty: setupDifficulty, placement: setupPlacement,
+      taxSales: survival ? SURVIVAL_TAX.sales : 0,
+      taxIncome: survival ? SURVIVAL_TAX.income : 0,
+      powerRequired: true, mode: survival ? 'survival' : 'sandbox',
+    };
     generateNewWorld(setupMapType, seed);
+    resetFinance(survival ? SURVIVAL_START_COINS : 0);
   } catch (e) {
     try { loadData(previousWorld); } catch (restoreError) { console.error('Could not restore the previous world.', restoreError); }
     activeWorldId = previousActiveId;
@@ -12534,8 +13303,7 @@ document.getElementById('randomWorldSeed').onclick = () => {
   document.getElementById('worldSeedInput').value = String(randomWorldSeed());
 };
 document.querySelectorAll('[data-mode-choice]').forEach(button => button.onclick = () => {
-  if (button.dataset.modeChoice !== 'sandbox') return;
-  setupMode = 'sandbox';
+  setupMode = button.dataset.modeChoice === 'survival' ? 'survival' : 'sandbox';
   selectWorldSetupChoice();
 });
 document.querySelectorAll('[data-map-choice]').forEach(button => button.onclick = () => {

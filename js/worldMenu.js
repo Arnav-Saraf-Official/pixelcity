@@ -119,10 +119,6 @@ function createSelectedWorld() {
   const seedInput = document.getElementById('worldSeedInput');
   const seedText = seedInput.value.trim();
   const error = document.getElementById('worldSetupError');
-  if (setupMode !== 'sandbox') {
-    error.textContent = 'Survival mode is still in development.';
-    return;
-  }
   if (seedText && !/^\d+$/.test(seedText)) {
     error.textContent = 'Enter a whole number from 0 to 1,000,000,000.';
     seedInput.focus();
@@ -147,8 +143,15 @@ function createSelectedWorld() {
     return;
   }
   try {
-    worldSettings = {difficulty: setupDifficulty, placement: setupPlacement, taxSales: 0, taxIncome: 0};
+    const survival = setupMode === 'survival';
+    worldSettings = {
+      difficulty: setupDifficulty, placement: setupPlacement,
+      taxSales: survival ? SURVIVAL_TAX.sales : 0,
+      taxIncome: survival ? SURVIVAL_TAX.income : 0,
+      powerRequired: true, mode: survival ? 'survival' : 'sandbox',
+    };
     generateNewWorld(setupMapType, seed);
+    resetFinance(survival ? SURVIVAL_START_COINS : 0);
   } catch (e) {
     try { loadData(previousWorld); } catch (restoreError) { console.error('Could not restore the previous world.', restoreError); }
     activeWorldId = previousActiveId;
@@ -338,8 +341,7 @@ document.getElementById('randomWorldSeed').onclick = () => {
   document.getElementById('worldSeedInput').value = String(randomWorldSeed());
 };
 document.querySelectorAll('[data-mode-choice]').forEach(button => button.onclick = () => {
-  if (button.dataset.modeChoice !== 'sandbox') return;
-  setupMode = 'sandbox';
+  setupMode = button.dataset.modeChoice === 'survival' ? 'survival' : 'sandbox';
   selectWorldSetupChoice();
 });
 document.querySelectorAll('[data-map-choice]').forEach(button => button.onclick = () => {

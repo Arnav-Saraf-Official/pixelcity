@@ -297,7 +297,8 @@ function planeCrash(x, y) {
     toast('A flight went down in the water.', 'alert');
     return;
   }
-  wrecks.push({x: tx, y: ty, v: (Math.random() * WRECK_VARIANTS) | 0, t: simTime, until: gameMin + 720});
+  // Wreckage is cleared two full days after the impact, not within the hour.
+  wrecks.push({x: tx, y: ty, v: (Math.random() * WRECK_VARIANTS) | 0, t: simTime, until: gameMin + 2 * 1440});
   const lost = planeCasualties(tx, ty);
   const shut = closeStreetAround(tx, ty);
   toastAction(`A flight went down in the storm in ${DISTRICTS[districtOf(tx, ty)]}.` +

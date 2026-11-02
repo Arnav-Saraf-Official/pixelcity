@@ -16,7 +16,7 @@ const TPS_BASE = 20;                        // ticks per real second: the normal
 // Terrain generation version. A save records the version it was built with, so
 // a world made before a change to the generators keeps the exact coastline,
 // biome map and tree cover it was created with.
-const GEN_VERSION = 2;
+const GEN_VERSION = 3;
 const TPS_STEPS = [0, TPS_BASE, 480, 720];  // pause, 1×, 2×, 3×
 const MAX_TICKS_PER_FRAME = 32;             // catch-up cap, so a stalled frame cannot spiral
 const TRAIN_RIDE_GAP_MIN = 30;              // world minutes between one train ride and the next
@@ -39,11 +39,33 @@ const gasField = new Float32Array(N);   // 0..1, x5-10 under rock
 const resources = {oil: 0, gas: 0, timber: 0, stone: 0, ore: 0, coal: 0, concrete: 0, steel: 0, produce: 0, fish: 0, goods: 0};
 const DIFFICULTIES = ['ideal', 'easy', 'normal', 'hard', 'insane'];
 const PLACEMENT_POLICIES = ['requireEverything', 'lenientRoads'];
-let worldSettings = {difficulty: 'normal', placement: 'requireEverything', taxSales: 0, taxIncome: 0};
+let worldSettings = {difficulty: 'normal', placement: 'requireEverything', taxSales: 0, taxIncome: 0, powerRequired: true, mode: 'sandbox'};
+// Survival: taxes are the only income, and every build and every bulldoze is
+// paid for out of the treasury. Sandbox keeps the old free-build rules.
+const SURVIVAL_START_COINS = 6000;
+const SURVIVAL_TAX = {sales: 8, income: 10};
+const finance = {coins: 0, earned: 0, spent: 0, taxCollected: 0, taxToday: 0, day: 0};
+const survivalMode = () => worldSettings.mode === 'survival';
+const coinText = n => Math.max(0, Math.floor(n)).toLocaleString();
+function resetFinance(start) {
+  finance.coins = start || 0; finance.earned = 0; finance.spent = 0;
+  finance.taxCollected = 0; finance.taxToday = 0; finance.day = 0;
+}
+function canAfford(n) { return !survivalMode() || finance.coins >= n; }
+function spendCoins(n) {
+  if (!survivalMode() || n <= 0) return true;
+  if (finance.coins < n) return false;
+  finance.coins -= n; finance.spent += n; return true;
+}
+function earnCoins(n) {
+  if (!survivalMode() || n <= 0) return 0;
+  finance.coins += n; finance.earned += n; return n;
+}
 const RESOURCE_NAMES = {produce:'Food', fish:'Fish', stone:'Stone', ore:'Ore', timber:'Wood', oil:'Oil', gas:'Gas', coal:'Coal', concrete:'Concrete', steel:'Steel'};
-// Electricity scaffolding: plants, requirements and a grid that is measured but
-// deliberately not wired up yet. Nothing in the simulation draws from it.
-const power = {plants: [], capacity: 0, demand: 0, served: 0, enabled: false};
+// Electricity: plants, the lines the player draws and the buildings they reach.
+// A building always stands; whether it offers jobs and moves goods depends on
+// grid coverage (and on the world setting that turns the requirement off).
+const power = {plants: [], capacity: 0, demand: 0, served: 0, poles: 0, towers: 0, cables: 0, unpowered: 0};
 const POWER_REQ = {
   woodPlant:   {quarry: 0, mine: 0, labs: 0, gas: 0, out: 60},
   coalPlant:   {quarry: 0, mine: 1, labs: 1, gas: 0, out: 180},
@@ -52,6 +74,10 @@ const POWER_REQ = {
   solarPlant:  {quarry: 2, mine: 0, labs: 3, gas: 0, out: 240},
   nuclearPlant:{quarry: 2, mine: 2, labs: 5, gas: 0, out: 1200},
 };
+// Reach of each kind of grid hardware, in blocks, and the coverage field it
+// paints (bit 1 standard pole, bit 2 heavy-duty pole, bit 4 cable).
+const POWER_GRID = {pole: 5, tower: 10, cable: 3};
+const powerCover = new Uint8Array(N);
 // Hand-drawn districts. The layer stores a district id per tile; the map holds
 // the name and colour, and (later) whatever policies a district carries.
 const districtLayer = new Int32Array(N);
@@ -71,6 +97,11 @@ const deg = new Uint8Array(N);
 const cmask = new Uint8Array(N);    // which neighbors a road tile connects to
 const autoOw = new Uint8Array(N);   // direction of a carriageway in a two-lane highway
 const railOn = new Uint8Array(N);   // underground metro rails the player has drawn
+const poleOn = new Uint8Array(N);   // standard electrical poles, one tile each
+const cableOn = new Uint8Array(N);  // buried power cables, seen in the underground layer
+const towerAt = new Int32Array(N).fill(-1); // heavy-duty 3x3 footprint -> centre tile
+const towers = new Map();           // heavy-duty centre tile -> {x, y}
+const underView = {metro: true, power: true};   // what the underground layer shows
 const rail = new Uint8Array(N);     // their connection mask, derived from railOn on every edit
 const trackOn = new Uint8Array(N);  // surface freight tracks the player has drawn
 const track = new Uint8Array(N);    // their connection mask, derived from trackOn on every edit
@@ -158,6 +189,47 @@ const BT = {
 };
 const CATLABEL = {res: 'Residential', com: 'Commercial', work: 'Workplace', civic: 'Civic', lot: 'Parking', ped: 'Walk & transit', world: 'World'};
 const hasType = t => typeof t === 'string' && Object.prototype.hasOwnProperty.call(BT, t);
+// Prices, in coins. Every building has one; infrastructure is priced per tile
+// or, for point tools such as lights and overpasses, per action.
+const BUILD_PRICE = {
+  house: 450, apartment: 2200, tower: 6500, farmhouse: 350,
+  shop: 700, market: 1800, mall: 5200,
+  office: 2400, hq: 7500, factory: 3200, warehouse: 2800, dock: 3000,
+  farm: 1400, orchard: 1100, greenhouse: 900, loggingCamp: 1200,
+  school: 3500, hospital: 9000, airport: 22000,
+  park: 600, metro: 2600, busstop: 350, parking: 500, garage: 1200,
+  fishery: 1500, seafoodMarket: 1200, seafoodPlant: 2600,
+  oilRig: 3800, gasWell: 3200, quarry: 3000, mine: 3400,
+  fireStation: 4000, policeStation: 3200, researchLab: 5000,
+  woodPlant: 3000, coalPlant: 5200, gasPlant: 6000, hydroPlant: 8000, solarPlant: 7000, nuclearPlant: 25000,
+  port: 9000, riverWharf: 3200, boardwalk: 900, aquarium: 6000, ferrisWheel: 2400,
+  distribution: 6500, railyard: 7000, billboard: 800,
+  platformConcrete: 300, platformSteel: 650, platformDirt: 180,
+  platformConcrete2: 1100, platformSteel2: 2400, platformDirt2: 650,
+};
+const TOOL_PRICE = {
+  road: {unit: 18}, country: {unit: 12}, highway: {unit: 30}, oneway: {unit: 18}, sidewalk: {unit: 4},
+  path: {unit: 8}, plaza: {unit: 10}, rail: {unit: 55}, cable: {unit: 30},
+  track: {unit: 40}, track2: {unit: 80}, water: {unit: 12}, land: {unit: 12},
+  light: {flat: 160}, overpass: {flat: 700}, signal: {flat: 70}, gate: {flat: 130},
+  pole: {flat: 140}, tower: {flat: 900}, bulldoze: {unit: 8},
+};
+const DEMOLISH_TILE = 8;
+const buildPrice = type => BUILD_PRICE[type] ?? (BT[type] ? BT[type].w * BT[type].h * 350 : 0);
+const demolishBuildingPrice = b => b ? Math.max(60, Math.round(buildPrice(b.type) * 0.1)) : 0;
+function toolPrice(id) {
+  if (id.startsWith('b:')) return buildPrice(id.slice(2));
+  const t = TOOL_PRICE[id];
+  return t ? (t.flat ?? t.unit ?? 0) : 0;
+}
+function priceLabel(id) {
+  if (!survivalMode()) return '';
+  if (id.startsWith('b:')) return `${buildPrice(id.slice(2))} coins`;
+  const t = TOOL_PRICE[id];
+  if (!t) return '';
+  if (t.unit) return `${t.unit} coins/tile`;
+  return t.flat ? `${t.flat} coins` : '';
+}
 
 const buildings = new Map();
 const charredBuildings = new Map();
@@ -179,6 +251,9 @@ const overlays = {heat: false, mood: true, occ: false, grid: false, sky: true, u
   districts: true, weather: true, power: false};
 
 const B = id => buildings.get(id) || charredBuildings.get(id);
+// A building with no grid connection keeps standing but stops offering jobs and
+// producing or accepting cargo. With the requirement switched off it all works.
+function operates(b) { return !worldSettings.powerRequired || !!b.powered; }
 const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
 const isRoad = i => tile[i] === 1 || tile[i] === 2;
 const bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1);
@@ -314,12 +389,17 @@ function genTerrainInto(seed, wArr, tArr, ver = GEN_VERSION) {
       // Desert mirrors the snow line: the same broad field, read from the warm
       // end of the map. Mountains still win where rock is strongest, so a range
       // running through the south stays rock instead of being forced to sand.
-      const heat = t * 0.95 + (vnoise(x / 74, y / 74, seed + 10) - 0.5) * 0.18;
+      // From version 3 the heat field leans harder on latitude and the dry
+      // threshold is lower, so desert gathers in the south instead of being
+      // scattered evenly through the map.
+      const heat = ver >= 3
+        ? t * 1.02 + (vnoise(x / 74, y / 74, seed + 10) - 0.5) * 0.15
+        : t * 0.95 + (vnoise(x / 74, y / 74, seed + 10) - 0.5) * 0.18;
       if (cold > 0.68) b = 4;
       else if (rock > 0.6) b = 5;
-      else if (heat > 0.66) b = 3;
+      else if (heat > (ver >= 3 ? 0.64 : 0.66)) b = 3;
       else if (moist > 0.6) b = 2;
-      else if (moist < 0.36) b = 3;
+      else if (moist < (ver >= 3 ? 0.33 : 0.36)) b = 3;
     } else {
       if (cold > 0.68) b = 4;
       else if (rock > 0.63) b = 5;
@@ -480,6 +560,25 @@ function genTerrainInto(seed, wArr, tArr, ver = GEN_VERSION) {
       let best = 1;
       for (let b = 2; b <= 5; b++) if (cnt[b] > cnt[best]) best = b;
       if (cnt[best] >= 6) biome[i] = best;
+    }
+  }
+  // From version 3 desert and snow never share an edge, even diagonally: where
+  // the warm and cold fields meet, the desert side becomes a thawed plains
+  // strip. It reads as a transition belt instead of a hard temperature seam.
+  if (ver >= 3) {
+    const before = biome.slice();
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const i = y * MW + x;
+      if (wArr[i] || before[i] !== 3) continue;
+      let touchesSnow = false;
+      for (let dy = -1; dy <= 1 && !touchesSnow; dy++) for (let dx = -1; dx <= 1 && !touchesSnow; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+        const j = ny * MW + nx;
+        if (!wArr[j] && before[j] === 4) touchesSnow = true;
+      }
+      if (touchesSnow) biome[i] = 1;
     }
   }
   // Jungle only reaches desert across a belt of plains (or a river). From
