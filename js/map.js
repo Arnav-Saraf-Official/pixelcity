@@ -85,12 +85,18 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // biomes around it picks one consistently (and the starting point is hashed).
 const DIR8X = [1, 1, 0, -1, -1, -1, 0, 1];
 const DIR8Y = [0, 1, 1, 1, 0, -1, -1, -1];
-// Optional smooth blend on top of both dither layers. Each pixel keeps its
-// dithered palette colour, then takes a share of the matching colour from the
-// biome across the border. The share falls off with distance, so the seam reads
-// as a gradient while the speckle underneath still shows through.
-const SMOOTH_SHARE = new Uint16Array(8);
-for (let k = 0; k < SMOOTH_SHARE.length; k++) SMOOTH_SHARE[k] = Math.round(140 * Math.max(0, 5 - k) / 5);
+// Optional smooth blend, applied to the dithered pixels themselves: both biomes
+// pick their pixel colour from the same noise sample, and those two colours are
+// mixed at that pixel. The weight is a smoothstep in art-pixel distance from the
+// seam — exactly half on the seam, easing to nothing SMOOTH_BAND pixels in on
+// both sides, so the gradient is continuous across the border. It never goes
+// past half, so each biome's own speckle still shows through the mix.
+const SMOOTH_BAND = 7;              // art pixels the fade reaches in from the seam
+const SMOOTH_SHARE = new Uint16Array(SMOOTH_BAND + 1);
+for (let k = 0; k <= SMOOTH_BAND; k++) {
+  const q = 1 - k / SMOOTH_BAND;
+  SMOOTH_SHARE[k] = Math.round(128 * q * q * (3 - 2 * q));
+}
 // Weighted mix of two packed RGBA colours, t in 0..256 (256 is all `b`).
 function mixPacked(a, b, t) {
   const rb = (((a & 0xff00ff) * (256 - t) + (b & 0xff00ff) * t) >> 8) & 0xff00ff;
@@ -166,10 +172,20 @@ function buildChunk(cx, cy) {
   const dhx = new Uint8Array(pw);
   for (let xx = 0; xx < pw; xx++) dhx[xx] = (tx0 * T + xx) & 3;
   // Effective (painted) biome of every tile in the chunk plus a one-tile ring.
+  // The smooth blend skips the whole-tile interlock: it needs the real biome on
+  // both sides of the seam, because mixing blocky 9x9 palette patches into a
+  // gradient is what made it read as tiles rather than pixels.
   const EW = CW + 2, EH = CHH + 2;
   const effB = new Uint8Array(EW * EH);
-  for (let ey = 0; ey < EH; ey++) for (let ex = 0; ex < EW; ex++)
-    effB[ey * EW + ex] = groundBiomeAt(tx0 + ex - 1, ty0 + ey - 1);
+  if (smooth) {
+    for (let ey = 0; ey < EH; ey++) for (let ex = 0; ex < EW; ex++) {
+      const x = tx0 + ex - 1, y = ty0 + ey - 1;
+      effB[ey * EW + ex] = x < 0 || y < 0 || x >= MW || y >= MH ? 0 : biome[y * MW + x];
+    }
+  } else {
+    for (let ey = 0; ey < EH; ey++) for (let ex = 0; ex < EW; ex++)
+      effB[ey * EW + ex] = groundBiomeAt(tx0 + ex - 1, ty0 + ey - 1);
+  }
   const effIdx = (tx, ty) => (ty - ty0 + 1) * EW + (tx - tx0 + 1);
   for (let ty = ty0; ty < ty0 + CHH; ty++) {
     for (let tx = tx0; tx < tx0 + CW; tx++) {
@@ -212,8 +228,8 @@ function buildChunk(cx, cy) {
       // identical everywhere along a border.
       const bi = effB[effIdx(tx, ty)], pal = PAL_RGB[bi] || PAL_RGB[1];
       const band = 2 + ((hash(tx >> 1, ty >> 1, 0x9e3779b1) * 3) | 0);
-      // With the smooth blend on, distances are tracked a little further in.
-      const edgeCap = smooth ? 7 : EDGE_BLEND + 1;
+      // With the smooth blend on, distances are tracked across the whole fade.
+      const edgeCap = smooth ? SMOOTH_BAND + 1 : EDGE_BLEND + 1;
       const nbPal = (bx, by) => {
         const b2 = effB[effIdx(bx, by)];
         return b2 !== bi ? PAL_RGB[b2] : null;
@@ -241,18 +257,28 @@ function buildChunk(cx, cy) {
           const v = Math.imul(v0 ^ (v0 >>> 13), 1274126177) ^ 0;
           const n = (v ^ (v >>> 16)) >>> 0;
           const k = n > N_LIGHT ? 1 : n < N_DARK ? 2 : n < N_FLOWER1 ? 3 : n < N_FLOWER2 ? 4 : 0;
-          let col = pal[k], nb2 = null, bd = edgeCap;
+          let col = pal[k];
           if (edge) {
-            bd = bdH[lx]; nb2 = palH[lx];
-            if (upBd < bd) { bd = upBd; nb2 = pN; }
-            if (dnBd < bd) { bd = dnBd; nb2 = pS; }
-            // 50/50 on the border itself, thinning to nothing `band` pixels in.
-            if (nb2 && bd < band && BAYER4[bayerRow + dhx[px0 + lx]] < Math.round(8 * (band - bd) / band)) col = nb2[k];
+            if (smooth) {
+              // Mix the dithered pixel: each of the two nearest biomes resolves
+              // this same pixel to one of its palette colours, and the two are
+              // blended by distance from the seam. The pixel noise is untouched,
+              // so the blend carries the speckle instead of replacing it.
+              let d1 = bdH[lx], p1 = palH[lx], d2 = edgeCap, p2b = null;
+              if (upBd < d1) { d2 = d1; p2b = p1; d1 = upBd; p1 = pN; }
+              else if (upBd < d2 && pN !== p1) { d2 = upBd; p2b = pN; }
+              if (dnBd < d1) { d2 = d1; p2b = p1; d1 = dnBd; p1 = pS; }
+              else if (dnBd < d2 && pS !== p1) { d2 = dnBd; p2b = pS; }
+              if (p1) col = mixPacked(col, p1[k], SMOOTH_SHARE[d1]);
+              if (p2b) col = mixPacked(col, p2b[k], SMOOTH_SHARE[d2]);
+            } else {
+              let nb2 = palH[lx], bd = bdH[lx];
+              if (upBd < bd) { bd = upBd; nb2 = pN; }
+              if (dnBd < bd) { bd = dnBd; nb2 = pS; }
+              // 50/50 on the border itself, thinning to nothing `band` pixels in.
+              if (nb2 && bd < band && BAYER4[bayerRow + dhx[px0 + lx]] < Math.round(8 * (band - bd) / band)) col = nb2[k];
+            }
           }
-          // Smooth blend: ease the whole border band toward the neighbour's own
-          // colour for this pixel, dither included. The share stays below 60%, so
-          // the ordered speckle is still visible once the gradient settles.
-          if (smooth && nb2) col = mixPacked(col, nb2[k], SMOOTH_SHARE[bd]);
           d[row + lx] = col;
         }
       }
