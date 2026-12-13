@@ -520,7 +520,7 @@ body.pointer-locked #pxCursor:not(.hidden){display:block}
     <li><b>Roads:</b> drag to draw streets (with sidewalks), country roads (none), highways or one-ways. Lay highways side by side to make them as wide as you like: half the rows run each way. Roads across water become bridges. Add <b>traffic lights</b> and <b>overpasses</b> at busy crossings.</li>
     <li><b>Buildings</b> need a road next to them. Click to place, or drag to paint rows of houses. Docks go on a shore, half over the water.</li>
     <li><b>Survival:</b> tax revenue collected every city hour is the only money you get. Every road tile, building, pole and demolition has a price shown in the palette and the Tooltip; the treasury sits in the top bar. You start with 6,000 coins and 8% sales / 10% income tax, both adjustable under <b>Tax</b>.</li>
-    <li><b>Parking:</b> offices and shops have fewer spaces than visitors. Full lots send drivers circling to a Parking Lot or Garage, or home unhappy.</li>
+    <li><b>Parking:</b> offices and shops have fewer spaces than visitors. Full lots send drivers circling to a Parking Lot or Garage within 5 blocks, as long as a footpath, plaza or sidewalk links the two, or home unhappy.</li>
     <li><b>Walking:</b> sidewalks, footpaths, plazas and parks let people walk short trips. <b>Metro stations</b> take longer trips off the road, but a station is only useful once you draw <b>Metro Rails</b> (Metro tab) between it and another station.</li>
     <li><b>Freight:</b> farms, quarries, fisheries and rigs load their goods onto <b>trucks</b> at the kerb. Draw surface <b>Freight Track</b> (Transit tab, <kbd>I</kbd>) between <b>Train Yards</b>; each train carries 12-18 cars in runs of three, mixing passengers, materials, liquids and gas. Trains plan multi-stop tours between up to three yards, and a <b>Freight Line</b> tool gives chosen yards a dedicated loop. Track is split into signal blocks; a block turns red while a train holds the leg, and no two trains can occupy the same block. <b>Rail Signal</b> (<kbd>E</kbd>) adds a block boundary by hand. <b>Cargo Ports</b> send ships to other ports and islands, and <b>Distribution Terminals</b> sort truck cargo onto trains and quays. <b>Two-Way Track</b> lays a wide pair of lanes so trains pass each other without fusing into loops. Wherever track crosses a street a <b>crossing gate</b> appears automatically. Oil and gas buildings need a train yard or a warehouse within 5 blocks: trucks haul from the site to a warehouse, and the warehouse loads the trains.</li>
     <li><b>Electricity:</b> buildings keep standing without power, but they only offer jobs, produce goods and take deliveries when connected. A <b>Power Pole</b> (one tile, fine on streets) reaches 5 blocks, a <b>Heavy-Duty Pole</b> (3×3) reaches 10, and <b>Underground Cable</b> reaches 3 tiles. Power plants only start producing once a heavy-duty pole stands within 10 blocks. Turn on <b>Underground</b> and use its <b>Layers</b> menu to see metro and electricity separately. The requirement can be switched off in Settings.</li>
@@ -882,8 +882,8 @@ const BT = {
   park:     {name:'Park',           cat:'ped',  w:2,h:2,  homes:0,  cap:0,  jobs:0,  desc:'Walkable leisure spot. No parking: people walk here.'},
   metro:    {name:'Metro Station',  cat:'ped',  w:1,h:1,  homes:0,  cap:0,  jobs:0,  desc:'Two trains belong to every station and shuttle riders through the tunnels. Each carries 30. People within about 10 tiles of two stations usually ride instead of driving.'},
   busstop:  {name:'Bus Stop',       cat:'ped',  w:1,h:1,  homes:0,  cap:0,  jobs:0,  desc:'Yellow buses pick up riders and carry them to other stops on the streets. One bus replaces up to 12 cars.'},
-  parking:  {name:'Parking Lot',    cat:'lot',  w:2,h:2,  homes:0,  cap:12, jobs:0,  desc:'Overflow parking for anything within 8 tiles.'},
-  garage:   {name:'Parking Garage', cat:'lot',  w:2,h:2,  homes:0,  cap:30, jobs:0,  desc:'Multi-level overflow parking.'},
+  parking:  {name:'Parking Lot',    cat:'lot',  w:2,h:2,  homes:0,  cap:12, jobs:0,  desc:'Overflow parking for buildings within 5 blocks that a footpath, plaza or sidewalk links.'},
+  garage:   {name:'Parking Garage', cat:'lot',  w:2,h:2,  homes:0,  cap:30, jobs:0,  desc:'Multi-level overflow parking for buildings within 5 blocks on the same walking path.'},
   fishery:  {name:'Fishery',        cat:'work', w:2,h:2,  homes:0,  cap:3,  jobs:8,  shore:true, efficiencyBase:1, label:'Coastal', desc:'Boats land their catch here. Must sit on a shoreline.'},
   seafoodMarket:{name:'Seafood Market', cat:'com', w:2,h:2, homes:0, cap:9, jobs:5, shore:true, label:'Coastal', desc:'Sells the local catch. Must sit on a shoreline.'},
   seafoodPlant:{name:'Seafood Plant', cat:'work', w:3,h:2, homes:0, cap:4, jobs:14, shore:true, efficiencyBase:0.8, label:'Coastal', desc:'Processes and packs fish. Must sit on a shoreline.'},
@@ -3845,7 +3845,7 @@ function mergeAccess() {
   let parkingOK = true;
   if (start.type === 'tower' || start.type === 'hq' || start.type === 'apartment' || start.type === 'mall') {
     const parkedCapacity = cluster.reduce((sum, b) => sum + BT[b.type].cap, 0);
-    const extraLots = [...buildings.values()].filter(b => BT[b.type].cat === 'lot' && cluster.some(o => distB(o, b) <= 8)).reduce((sum, b) => sum + BT[b.type].cap, 0);
+    const extraLots = [...buildings.values()].filter(b => BT[b.type].cat === 'lot' && cluster.some(o => parkingLinks(b, o))).reduce((sum, b) => sum + BT[b.type].cap, 0);
     parkingOK = parkedCapacity + extraLots >= cluster.reduce((sum, b) => sum + Math.ceil((BT[b.type].homes + BT[b.type].jobs) * 0.25), 0);
   }
   for (const o of cluster) {
@@ -3914,6 +3914,22 @@ function killAgent(a) {
   if (a.ped) { a.ped.dead = true; a.ped = null; }
 }
 function distB(a, b) { return Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy); }
+// Parking reach is measured between footprints, like the railyard and warehouse rules.
+const PARKING_RANGE = 5;
+function blockGap(a, b) {
+  const dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
+  const dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
+  return dx + dy;
+}
+// A lot or garage serves a building only when it is close and a footpath, plaza
+// or sidewalk links the two through the walk network.
+function parkingLinks(lot, b) {
+  return blockGap(lot, b) <= PARKING_RANGE && lot.walk >= 0 && b.walk >= 0 && compW[lot.walk] === compW[b.walk];
+}
+function parkingNear(b) {
+  for (const o of buildings.values()) if (BT[o.type].cat === 'lot' && parkingLinks(o, b)) return true;
+  return false;
+}
 function teleportHome(a) {
   const H = B(a.home); if (!H) return;
   if (a.state === 'idle') { if (a.loc === H.id) return; const L = B(a.loc); if (L) L.people--; }
@@ -3987,7 +4003,7 @@ function planModes(a, from, to) {
   const dist = distB(from, to);
   const carHere = carAvail(a, from);
   const carOK = carHere && to.road >= 0 && B(a.carAt).road >= 0 && compR[B(a.carAt).road] === compR[to.road] &&
-    (capOf(to) > 0 || to.id === a.home || [...buildings.values()].some(b => BT[b.type].cat === 'lot' && distB(b, to) < 8.5));
+    (capOf(to) > 0 || to.id === a.home || parkingNear(to));
   // anyone who drove somewhere drives their car back
   if (carOK && from.id !== a.home) return ['car', 'walk'];
   // short trips are walked; footpaths, plazas and parks nearby make longer walks attractive
@@ -4258,10 +4274,10 @@ function arriveCar(c) {
 function restartCar(c, path) { c.path = path; c.i = 0; c.t = 0; c.speed = Math.min(c.speed, 10); carGeom(c); }
 function seekLot(c, here, I) {
   const a = c.agent;
-  let best = null, bd = 8.5;
+  let best = null, bd = Infinity;
   for (const b of buildings.values()) {
-    if (BT[b.type].cat !== 'lot' || b.cars >= capOf(b) || b.road < 0) continue;
-    const d = distB(b, I); if (d < bd) { bd = d; best = b; }
+    if (BT[b.type].cat !== 'lot' || b.cars >= capOf(b) || b.road < 0 || !parkingLinks(b, I)) continue;
+    const d = blockGap(b, I); if (d < bd) { bd = d; best = b; }
   }
   if (best) {
     const p = findPath(here, best.road, 'car');
@@ -4278,7 +4294,7 @@ function seekLot(c, here, I) {
   if (now - stats.lastFrustToast > 20000) {
     stats.lastFrustToast = now;
     const id = I.id;
-    toastAction(`Drivers can't park at ${BT[I.type].name} in ${DISTRICTS[districtOf(I.cx, I.cy)]}. Try a Parking Lot, Garage or Metro nearby.`, 'Show me', () => showBuilding(id));
+    toastAction(`Drivers can't park at ${BT[I.type].name} in ${DISTRICTS[districtOf(I.cx, I.cy)]}. Try a Parking Lot or Garage within 5 blocks, linked by a footpath, plaza or sidewalk.`, 'Show me', () => showBuilding(id));
   }
   goHomeCar(c, here);
 }

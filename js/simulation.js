@@ -28,6 +28,22 @@ function killAgent(a) {
   if (a.ped) { a.ped.dead = true; a.ped = null; }
 }
 function distB(a, b) { return Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy); }
+// Parking reach is measured between footprints, like the railyard and warehouse rules.
+const PARKING_RANGE = 5;
+function blockGap(a, b) {
+  const dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
+  const dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
+  return dx + dy;
+}
+// A lot or garage serves a building only when it is close and a footpath, plaza
+// or sidewalk links the two through the walk network.
+function parkingLinks(lot, b) {
+  return blockGap(lot, b) <= PARKING_RANGE && lot.walk >= 0 && b.walk >= 0 && compW[lot.walk] === compW[b.walk];
+}
+function parkingNear(b) {
+  for (const o of buildings.values()) if (BT[o.type].cat === 'lot' && parkingLinks(o, b)) return true;
+  return false;
+}
 function teleportHome(a) {
   const H = B(a.home); if (!H) return;
   if (a.state === 'idle') { if (a.loc === H.id) return; const L = B(a.loc); if (L) L.people--; }
@@ -101,7 +117,7 @@ function planModes(a, from, to) {
   const dist = distB(from, to);
   const carHere = carAvail(a, from);
   const carOK = carHere && to.road >= 0 && B(a.carAt).road >= 0 && compR[B(a.carAt).road] === compR[to.road] &&
-    (capOf(to) > 0 || to.id === a.home || [...buildings.values()].some(b => BT[b.type].cat === 'lot' && distB(b, to) < 8.5));
+    (capOf(to) > 0 || to.id === a.home || parkingNear(to));
   // anyone who drove somewhere drives their car back
   if (carOK && from.id !== a.home) return ['car', 'walk'];
   // short trips are walked; footpaths, plazas and parks nearby make longer walks attractive
@@ -372,10 +388,10 @@ function arriveCar(c) {
 function restartCar(c, path) { c.path = path; c.i = 0; c.t = 0; c.speed = Math.min(c.speed, 10); carGeom(c); }
 function seekLot(c, here, I) {
   const a = c.agent;
-  let best = null, bd = 8.5;
+  let best = null, bd = Infinity;
   for (const b of buildings.values()) {
-    if (BT[b.type].cat !== 'lot' || b.cars >= capOf(b) || b.road < 0) continue;
-    const d = distB(b, I); if (d < bd) { bd = d; best = b; }
+    if (BT[b.type].cat !== 'lot' || b.cars >= capOf(b) || b.road < 0 || !parkingLinks(b, I)) continue;
+    const d = blockGap(b, I); if (d < bd) { bd = d; best = b; }
   }
   if (best) {
     const p = findPath(here, best.road, 'car');
@@ -392,7 +408,7 @@ function seekLot(c, here, I) {
   if (now - stats.lastFrustToast > 20000) {
     stats.lastFrustToast = now;
     const id = I.id;
-    toastAction(`Drivers can't park at ${BT[I.type].name} in ${DISTRICTS[districtOf(I.cx, I.cy)]}. Try a Parking Lot, Garage or Metro nearby.`, 'Show me', () => showBuilding(id));
+    toastAction(`Drivers can't park at ${BT[I.type].name} in ${DISTRICTS[districtOf(I.cx, I.cy)]}. Try a Parking Lot or Garage within 5 blocks, linked by a footpath, plaza or sidewalk.`, 'Show me', () => showBuilding(id));
   }
   goHomeCar(c, here);
 }

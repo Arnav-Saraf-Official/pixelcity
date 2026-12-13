@@ -920,7 +920,7 @@ function mergeAccess() {
   let parkingOK = true;
   if (start.type === 'tower' || start.type === 'hq' || start.type === 'apartment' || start.type === 'mall') {
     const parkedCapacity = cluster.reduce((sum, b) => sum + BT[b.type].cap, 0);
-    const extraLots = [...buildings.values()].filter(b => BT[b.type].cat === 'lot' && cluster.some(o => distB(o, b) <= 8)).reduce((sum, b) => sum + BT[b.type].cap, 0);
+    const extraLots = [...buildings.values()].filter(b => BT[b.type].cat === 'lot' && cluster.some(o => parkingLinks(b, o))).reduce((sum, b) => sum + BT[b.type].cap, 0);
     parkingOK = parkedCapacity + extraLots >= cluster.reduce((sum, b) => sum + Math.ceil((BT[b.type].homes + BT[b.type].jobs) * 0.25), 0);
   }
   for (const o of cluster) {
