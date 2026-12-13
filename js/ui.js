@@ -716,6 +716,20 @@ function hud(dt) {
   setT('sTrip', stats.trips.length ? `${Math.round(avg)} min` : '-');
   setT('sWx', weatherNow().name);
   setT('sPow', `${power.served}/${power.demand}`);
+  // Evolution mode: the chip shows how close the city is to growing again.
+  const growthChip = document.getElementById('growthChip');
+  if (growthChip) {
+    const active = typeof evolutionActive === 'function' && evolutionActive();
+    growthChip.classList.toggle('hidden', !active);
+    if (active) {
+      const counts = evolutionCounts();
+      const ready = evolutionReady(counts);
+      setT('sGrow', ready ? 'growing' : `${Math.round(evolutionProgress() * 100)}%`);
+      growthChip.title = ready
+        ? 'Industry and stock are in place: the city is expanding on its own.'
+        : `To grow: ${evolutionNeeds(counts).join(' · ')}`;
+    }
+  }
   const coinChip = document.getElementById('coinChip');
   if (coinChip) coinChip.classList.toggle('hidden', !survivalMode());
   setT('sCoins', coinText(finance.coins));

@@ -8,6 +8,8 @@ function clearWorld(keepClock) {
   districts.clear(); districtLayer.fill(0); nextDid = 1; markDistrictsDirty(); units = []; incidents.length = 0; wrecks.length = 0;
   roadClosed.fill(0); streetClosures.clear();
   power.plants = []; power.capacity = 0; power.demand = 0; power.served = 0; power.poles = 0; power.towers = 0; power.cables = 0; power.unpowered = 0;
+  starterTown = null; islandTown = null; citySites = [];
+  if (typeof resetEvolution === 'function') resetEvolution();
   resetFinance(0);
   agents = []; cars = []; peds = []; planes = []; boats = []; metros = []; ships = []; freight = []; connections = []; busWait.clear(); metroWait.clear();
   if (typeof resetLogistics === 'function') resetLogistics();
@@ -113,16 +115,43 @@ function buildStarterTown() {
     let airports = 0;
     for (const t of towns) if (placeAirport(t)) airports++;
     for (let k = 0; k < 2 && airports < 2 && towns[0]; k++) if (placeAirport(towns[0], true)) airports++;
-    for (const t of towns) { fillTownBlocks(t, rng); townCivics(t, rng); }
-    for (const t of towns) balanceTown(t, rng, t.main ? 70 : 30);
-    for (const t of towns) ruralFarms(t, rng);
+    // The counterpart city: a full town on its own island, with the same
+    // services and grid as the mainland and a harbour instead of a highway.
+    const counterpart = findIslandTownSite(towns);
+    if (counterpart) { layTownGrid(counterpart); towns.push(counterpart); islandTown = counterpart; }
+    // Civics and the grid go in before the blocks, so a school, a hospital or a
+    // power station gets a proper plot instead of whatever happens to be left.
+    for (const t of towns) { townCivics(t, rng); wireTown(t); fillTownBlocks(t, rng); }
+    // Safety first: no home is left without a hospital and a fire station in
+    // easy reach. This runs before the last workplace top-up, so there is still
+    // an empty plot to put a station on.
+    for (const t of towns) ensureEmergencyCoverage(t, rng);
+    for (const t of towns) balanceTown(t, rng, t.main ? 70 : t.island ? 40 : 30);
+    for (const t of towns) if (!t.island) ruralFarms(t, rng);
     const main = towns[0];
     starterTown = {x: Math.round(best2(main.xs)), y: Math.round(best2(main.ys))};
     placeFreightYards({x: main.x, y: main.y, w: main.w, h: main.h}, main.xs, main.ys);
+    citySites = towns.filter(t => t.xs && t.xs.length > 1 && t.ys && t.ys.length > 1);
   }
   placeCargoPorts(rng);
   placeCoastalBuildings(rng);
+  // Outlying industry - farms, quays, the airport - sits off the town grids, so
+  // it gets a pole of its own rather than starting life with no power at all.
+  wireOutliers();
   finishWorld();
+}
+function wireOutliers() {
+  computePower();
+  let added = 0;
+  for (const b of buildings.values()) {
+    if (b.powered) continue;
+    for (const i of perimeter(b.x, b.y, b.w, b.h)) {
+      if (!isRoad(i) || poleOn[i] || towerAt[i] >= 0) continue;
+      poleOn[i] = 1; added++;
+      break;
+    }
+  }
+  if (added) computePower();
 }
 
 // The flattest, driest rectangle that is not already a town site.
@@ -228,11 +257,15 @@ function fillTownBlocks(t, rng) {
   const midx = (xs.length - 1) / 2, midy = (ys.length - 1) / 2;
   for (let xi = 0; xi < xs.length - 1; xi++) for (let yi = 0; yi < ys.length - 1; yi++) {
     const dist = Math.max(Math.abs(xi - midx), Math.abs(yi - midy));
-    const list = t.main && dist <= 1
-      ? ['hq', 'office', 'mall', 'apartment', 'tower', 'office', 'apartment', 'garage', 'shop']
-      : dist <= 2 || !t.main
-        ? ['apartment', 'tower', 'office', 'shop', 'house', 'apartment', 'parking', 'house', 'office']
-        : ['house', 'house', 'apartment', 'house', 'shop', 'parking', 'house', 'apartment'];
+    // The island city is a place people live as well as work: homes, shops and
+    // a few offices, so it is not a dormitory or an office park.
+    const list = t.island
+      ? ['house', 'apartment', 'shop', 'house', 'office', 'house', 'park', 'apartment', 'parking']
+      : t.main && dist <= 1
+        ? ['hq', 'office', 'mall', 'apartment', 'tower', 'office', 'apartment', 'garage', 'shop']
+        : dist <= 2 || !t.main
+          ? ['apartment', 'tower', 'office', 'shop', 'house', 'apartment', 'parking', 'house', 'office']
+          : ['house', 'house', 'apartment', 'house', 'shop', 'parking', 'house', 'apartment'];
     fillArea(xs[xi] + 1, ys[yi] + 1, xs[xi + 1] - 1, ys[yi + 1] - 1, list, rng);
   }
 }
@@ -256,9 +289,9 @@ function townCivics(t, rng) {
   const lastX = t.xs[t.xs.length - 2] ?? x1, lastY = t.ys[t.ys.length - 2] ?? y1;
   const spots = t.main
     ? [
-        ['school', firstX, firstY], ['school', lastX, lastY],
         ['hospital', midX, t.ys[0]], ['hospital', t.xs[0], midY],
-        ['fireStation', firstX, midY], ['policeStation', lastX, midY],
+        ['fireStation', firstX, midY], ['fireStation', lastX, firstY],
+        ['school', firstX, firstY], ['school', lastX, lastY], ['policeStation', lastX, midY],
         ['researchLab', midX, lastY],
         ['factory', t.xs[0], lastY], ['factory', lastX, firstY], ['factory', midX, firstY],
         ['warehouse', t.xs[0], firstY], ['warehouse', lastX, lastY], ['warehouse', firstX, lastY],
@@ -268,8 +301,11 @@ function townCivics(t, rng) {
         ['metro', firstX, midY], ['metro', midX, firstY], ['metro', lastX, midY], ['metro', midX, lastY], ['metro', midX, midY],
       ]
     : [
-        ['school', firstX, firstY], ['hospital', lastX, midY],
-        ['policeStation', firstX, midY], ['factory', lastX, lastY], ['warehouse', midX, firstY],
+        // Emergency services come first, so a small town always has a plot for
+        // them before the blocks fill up.
+        ['fireStation', firstX, midY], ['hospital', lastX, midY],
+        ['school', firstX, firstY], ['policeStation', firstX, midY],
+        ['factory', lastX, lastY], ['warehouse', midX, firstY],
         ['parking', firstX, midY - 5], ['parking', lastX, firstY],
         ['park', midX, lastY], ['park', lastX, midY + 5],
         ['metro', firstX, midY], ['metro', midX, firstY], ['metro', lastX, lastY],
@@ -305,8 +341,9 @@ function townSignals(t) {
   }
 }
 
-// A generated city should not be a bedroom town: top up workplaces until the
-// jobs roughly match the homes, using the densest types that still fit.
+// A generated town should be neither a bedroom town nor a pure office park:
+// top up whichever side is short until jobs and homes are close, using the
+// densest types that still fit, so most people work close to where they live.
 function balanceTown(t, rng, maxAdd) {
   const totals = () => {
     let homes = 0, jobs = 0;
@@ -319,9 +356,16 @@ function balanceTown(t, rng, maxAdd) {
   };
   for (let g = 0; g < maxAdd; g++) {
     const {homes, jobs} = totals();
-    if (!homes || jobs >= homes * 0.9) break;
-    const type = g % 4 === 0 ? 'office' : g % 4 === 1 ? 'hq' : g % 4 === 2 ? 'mall' : 'factory';
-    if (!findSpot(type, t.x, t.y, t.x + t.w - 1, t.y + t.h - 1, 5000 + g)) break;
+    if (!homes && !jobs) break;
+    const box = [t.x, t.y, t.x + t.w - 1, t.y + t.h - 1];
+    if (jobs < homes * 0.9) {
+      const type = g % 4 === 0 ? 'office' : g % 4 === 1 ? 'hq' : g % 4 === 2 ? 'mall' : 'factory';
+      if (!findSpot(type, ...box, 5000 + g)) break;
+    } else if (jobs > homes * 1.35) {
+      // Far more jobs than homes means long commutes: add housing next.
+      const type = g % 3 === 0 ? 'apartment' : g % 3 === 1 ? 'tower' : 'house';
+      if (!findSpot(type, ...box, 6000 + g)) break;
+    } else break;
   }
 }
 
@@ -364,6 +408,186 @@ function ruralFarms(t, rng) {
 }
 const best2 = a => a[Math.floor(a.length / 2)];
 let starterTown = null;
+let islandTown = null;      // the counterpart city, on its own island
+let citySites = [];         // the built-up rectangles evolution mode grows
+
+// ---------------------------------------------------------------------
+// Land, towns and the services a city needs
+// ---------------------------------------------------------------------
+// Every separate piece of dry land, largest first. A town is placed inside one
+// landmass, so it can never be dropped half into the sea.
+function landComponents(minSize = 1) {
+  const seen = new Uint8Array(N), st = new Int32Array(N), out = [];
+  for (let s0 = 0; s0 < N; s0++) {
+    if (water[s0] || seen[s0]) continue;
+    let qh = 0, qt = 0, sx = 0, sy = 0, minX = MW, maxX = 0, minY = MH, maxY = 0;
+    st[qt++] = s0; seen[s0] = 1;
+    while (qh < qt) {
+      const u = st[qh++], ux = u % MW, uy = (u / MW) | 0;
+      sx += ux; sy += uy;
+      if (ux < minX) minX = ux; if (ux > maxX) maxX = ux;
+      if (uy < minY) minY = uy; if (uy > maxY) maxY = uy;
+      for (let d = 1; d <= 4; d++) { const v = nb(u, d); if (v >= 0 && !water[v] && !seen[v]) { seen[v] = 1; st[qt++] = v; } }
+    }
+    if (qt >= minSize) out.push({size: qt, cx: sx / qt, cy: sy / qt, minX, maxX, minY, maxY});
+  }
+  out.sort((a, b) => b.size - a.size);
+  return out;
+}
+
+// The driest, most central rectangle of a given size inside one landmass.
+function findDryRect(comp, w, h) {
+  let best = null;
+  for (let y = comp.minY + 2; y + h <= comp.maxY - 1; y += 3) {
+    for (let x = comp.minX + 2; x + w <= comp.maxX - 1; x += 3) {
+      let land = 0, n = 0;
+      for (let yy = y; yy < y + h; yy += 2) for (let xx = x; xx < x + w; xx += 2) { n++; if (!water[yy * MW + xx]) land++; }
+      if (land < n) continue;                     // a street grid needs unbroken dry land
+      const score = land / n * 100 - Math.hypot(x + w / 2 - comp.cx, y + h / 2 - comp.cy) * 0.05;
+      if (!best || score > best.score) best = {x, y, score};
+    }
+  }
+  return best;
+}
+
+// The counterpart city: a second, complete town on an island of its own. No road
+// links it to the mainland, so its harbour is its lifeline.
+function findIslandTownSite(towns) {
+  const comps = landComponents(360);
+  const taken = new Set();
+  for (const t of towns) {
+    const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+    for (const c of comps) if (cx >= c.minX && cx <= c.maxX && cy >= c.minY && cy <= c.maxY) taken.add(c);
+  }
+  // The biggest island that fits a proper town gets it; small islands still make
+  // a compact counterpart rather than none at all.
+  for (const [w, h] of [[42, 30], [34, 24], [28, 20]]) {
+    let best = null;
+    for (const c of comps) {
+      if (taken.has(c)) continue;
+      if (c.maxX - c.minX < w + 6 || c.maxY - c.minY < h + 6) continue;
+      const box = findDryRect(c, w, h);
+      if (!box) continue;
+      if (!best || box.score > best.score) best = {x: box.x, y: box.y, score: box.score};
+    }
+    if (best) return {x: best.x, y: best.y, w, h, main: false, island: true};
+  }
+  return null;
+}
+
+// How well the emergency services reach the homes of one town. Response time is
+// what keeps a city safe, so generation treats coverage as a hard requirement.
+const SERVICE_REACH = {hospital: 44, fireStation: 30};
+function emergencyCoverage(t) {
+  const homes = [], hospitals = [], fires = [];
+  for (const b of buildings.values()) {
+    if (b.x + b.w < t.x || b.x > t.x + t.w || b.y + b.h < t.y || b.y > t.y + t.h) continue;
+    if (BT[b.type].homes) homes.push(b);
+    else if (b.type === 'hospital') hospitals.push(b);
+    else if (b.type === 'fireStation') fires.push(b);
+  }
+  const nearest = (list, b) => {
+    let d = Infinity;
+    for (const o of list) { const q = Math.abs(o.cx - b.cx) + Math.abs(o.cy - b.cy); if (q < d) d = q; }
+    return d;
+  };
+  const cov = {homes: homes.length, hospitals: hospitals.length, fires: fires.length, residents: 0,
+    coveredHospital: 0, coveredFire: 0, hospitalGap: 0, fireGap: 0, worstHospital: null, worstFire: null};
+  for (const h of homes) {
+    cov.residents += BT[h.type].homes;
+    const dh = nearest(hospitals, h), df = nearest(fires, h);
+    // The gaps only track homes that are out of reach; those are the ones a new
+    // station has to reach.
+    if (dh <= SERVICE_REACH.hospital) cov.coveredHospital++;
+    else if (dh > cov.hospitalGap) { cov.hospitalGap = dh; cov.worstHospital = h; }
+    if (df <= SERVICE_REACH.fireStation) cov.coveredFire++;
+    else if (df > cov.fireGap) { cov.fireGap = df; cov.worstFire = h; }
+  }
+  return cov;
+}
+// Add stations near the homes that are worst served until every home is inside
+// easy reach and the town has enough beds and engines for its size.
+// A hospital per 260 residents matches what the health model calls full cover;
+// a fire engine per 45 homes puts one on every few streets.
+const SERVICE_PER = {hospital: 260, fireStation: 45};
+function topUpService(t, type, seedBase) {
+  const key = type === 'hospital' ? 'coveredHospital' : 'coveredFire';
+  let bestCovered = -1;
+  for (let pass = 0; pass < 10; pass++) {
+    const cov = emergencyCoverage(t);
+    const stations = type === 'hospital' ? cov.hospitals : cov.fires;
+    const want = Math.max(1, Math.ceil((type === 'hospital' ? cov.residents : cov.homes) / SERVICE_PER[type]));
+    const covered = cov[key];
+    if (stations.length >= want && covered >= cov.homes * 0.98) return;
+    // A station that reaches nobody new was put somewhere useless: stop rather
+    // than fill the town with them.
+    if (covered <= bestCovered) return;
+    bestCovered = covered;
+    const worst = type === 'hospital' ? cov.worstHospital : cov.worstFire;
+    const tx = worst ? worst.cx : t.x + t.w / 2, ty = worst ? worst.cy : t.y + t.h / 2;
+    const x0 = t.x + 1, y0 = t.y + 1, x1 = t.x + t.w - 2, y1 = t.y + t.h - 2;
+    const placed = placeNear(type, x0, y0, x1, y1, tx, ty, seedBase + pass)
+      || findSpot(type, x0, y0, x1, y1, seedBase + 100 + pass)
+      // Last resort: just outside the grid, on the town's own outskirts.
+      || findSpot(type, Math.max(1, x0 - 10), Math.max(1, y0 - 10), Math.min(MW - 2, x1 + 10), Math.min(MH - 2, y1 + 10), seedBase + 200 + pass);
+    if (!placed) return;
+  }
+}
+function ensureEmergencyCoverage(t, rng) {
+  const seed = 4200 + ((t.x * 31 + t.y * 17) | 0);
+  topUpService(t, 'hospital', seed);
+  topUpService(t, 'fireStation', seed + 500);
+}
+
+// The electricity a town is born with: a pole every few street tiles, one
+// heavy-duty pylon near the middle, and a station beside it. A generated city
+// without this had no coverage at all, so no building offered a job.
+function placePylon(t) {
+  const cx = Math.round(t.x + t.w / 2), cy = Math.round(t.y + t.h / 2);
+  for (let r = 0; r < 30; r++) {
+    for (let a = 0; a < 24; a++) {
+      const ang = a / 24 * Math.PI * 2 + r * 0.13;
+      const x = Math.round(cx + Math.cos(ang) * r), y = Math.round(cy + Math.sin(ang) * r);
+      if (x - 1 < 0 || y - 1 < 0 || x + 1 >= MW || y + 1 >= MH) continue;
+      let clear = true;
+      for (let yy = y - 1; yy <= y + 1 && clear; yy++) for (let xx = x - 1; xx <= x + 1; xx++) {
+        const i = yy * MW + xx;
+        if (water[i] || bldAt[i] || tile[i] || towerAt[i] >= 0 || poleOn[i]) { clear = false; break; }
+      }
+      if (!clear) continue;
+      addTower(y * MW + x);
+      return y * MW + x;
+    }
+  }
+  return -1;
+}
+// Wood plants need no research, so a starter city can run them from day one.
+function plantStation(t, pylon) {
+  if (pylon < 0) return;
+  const px = pylon % MW, py = (pylon / MW) | 0;
+  for (let k = 0; k < 3; k++) {
+    const x0 = Math.max(1, px - 9), y0 = Math.max(1, py - 7);
+    const x1 = Math.min(MW - 2, px + 10), y1 = Math.min(MH - 2, py + 8);
+    if (!findSpot('woodPlant', x0, y0, x1, y1, 6100 + k + (t.x | 0))) break;
+  }
+}
+function towerNear(x, y, r) {
+  for (const d of towers.values()) if (Math.abs(d.x - x) <= r && Math.abs(d.y - y) <= r) return d;
+  return null;
+}
+function wireTown(t, withStation = true) {
+  for (let y = Math.max(0, t.y - 1); y <= Math.min(MH - 1, t.y + t.h); y++) {
+    for (let x = Math.max(0, t.x - 1); x <= Math.min(MW - 1, t.x + t.w); x++) {
+      const i = y * MW + x;
+      if (!isRoad(i) || poleOn[i] || towerAt[i] >= 0) continue;
+      if ((x + y) % 6) continue;
+      poleOn[i] = 1;
+    }
+  }
+  if (towerNear(t.x + t.w / 2, t.y + t.h / 2, 14)) return;
+  const pylon = placePylon(t);
+  if (withStation) plantStation(t, pylon);
+}
 
 // ---------------------------------------------------------------------
 // Generated industries
@@ -454,23 +678,32 @@ function spurTiles(rx, ry, tx, ty, blocked) {
     }
   };
   add(rx, ry, tx, ry); add(tx, ry, tx, ty);
-  for (const [x, y] of route) {
+  // The first tile is the street we set off from, so it is never "blocked".
+  for (let k = 0; k < route.length; k++) {
+    const [x, y] = route[k];
     if (!inb(x, y)) return null;
     const i = y * MW + x;
-    if (blocked(x, y) || water[i] || bldAt[i] || trackOn[i]) return null;
+    if ((k > 0 && blocked(x, y)) || water[i] || bldAt[i] || trackOn[i]) return null;
     if (tile[i] && tile[i] !== 1 && tile[i] !== 2) return null;
   }
   return route;
 }
 
 function placeCargoPorts(rng) {
-  const town = starterTown;
-  if (!town) return;
   const roadTiles = [];
   for (let i = 0; i < N; i++) if (tile[i] === 1) roadTiles.push(i);
   const ports = [];
-  for (let r = 8; r < 170 && ports.length < 2; r += 4) {
-    for (let a = 0; a < 48 && ports.length < 2; a++) {
+  const targets = [];
+  if (starterTown) targets.push({cx: starterTown.x, cy: starterTown.y, want: 2});
+  // The island city gets a quay of its own, so ships keep it supplied.
+  if (islandTown) targets.push({cx: Math.round(best2(islandTown.xs)), cy: Math.round(best2(islandTown.ys)), want: 1});
+  for (const target of targets) placePortsNear(target, rng, roadTiles, ports);
+}
+function placePortsNear(target, rng, roadTiles, ports) {
+  const town = {x: target.cx, y: target.cy};
+  let made = 0;
+  for (let r = 8; r < 170 && made < target.want; r += 4) {
+    for (let a = 0; a < 48 && made < target.want; a++) {
       const ang = a / 48 * Math.PI * 2 + r * 0.07;
       const x = Math.round(town.x + Math.cos(ang) * r), y = Math.round(town.y + Math.sin(ang) * r);
       if (!inb(x, y) || !canPlace('port', x, y, true)) continue;
@@ -479,7 +712,7 @@ function placeCargoPorts(rng) {
       // bend, but it never crosses the port's own footprint.
       const inFootprint = (xx, yy) => xx >= x && xx < x + 4 && yy >= y && yy < y + 3;
       const sides = [[x - 1, y + 1], [x + 4, y + 1], [x + 1, y - 1], [x + 1, y + 3]];
-      let made = false;
+      let spurred = false;
       for (const [tx, ty] of sides) {
         if (!inb(tx, ty) || water[ty * MW + tx] || bldAt[ty * MW + tx] || trackOn[ty * MW + tx]) continue;
         const near = [];
@@ -499,10 +732,11 @@ function placeCargoPorts(rng) {
           const b = placeBuilding('port', x, y, (rng() * 1e9) | 0);
           b.stock = 160;
           ports.push(b);
-          made = true;
+          made++;
+          spurred = true;
           break;
         }
-        if (made) break;
+        if (spurred) break;
       }
     }
   }

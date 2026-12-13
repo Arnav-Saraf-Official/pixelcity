@@ -172,9 +172,14 @@ body.firemap #fireMapPanel{display:flex}
 .page-intro .eyebrow{margin-bottom:10px}
 .page-intro h1{font-size:clamp(42px,5.2vw,64px)}
 .page-intro>p:last-child{max-width:560px;margin:12px 0 0;color:var(--txt);font-size:20px;line-height:1.1}
-.setup-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,.7fr);gap:clamp(20px,5vw,64px);margin-top:26px}
+/* Heading and options share the left column so the side panel starts level with the heading. */
+.setup-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,.7fr);gap:clamp(20px,5vw,64px);align-items:start}
+.setup-main{display:flex;flex-direction:column;gap:26px;min-width:0}
+.setup-main>.page-intro{max-width:none}
 .setup-options{align-self:start;padding:14px;background:var(--panel);border:2px solid var(--edge);box-shadow:4px 4px 0 #070910}
 .setup-section+.setup-section{margin-top:22px}
+/* Evolution mode sits with the other world options in the setup sidebar. */
+.setup-toggle{margin:10px 0 0;color:var(--hi);font-size:20px}
 .section-heading{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .section-heading>span{color:var(--acc);font-size:17px}
 .section-heading h2{margin:0;color:var(--hi);font-size:23px;font-weight:normal}
@@ -196,6 +201,8 @@ body.firemap #fireMapPanel{display:flex}
 .setup-details>.eyebrow{margin-bottom:12px}
 .setup-details label{display:block;margin:10px 0 4px;color:var(--dim);font-size:18px}
 #worldSetup input,#worldSetup select{width:100%;height:40px;padding:2px 8px;border:2px solid var(--line);border-radius:0;background:var(--ink);color:var(--txt);font:inherit;font-size:19px;user-select:text}
+#worldSetup input[type=checkbox]{width:18px;height:18px;padding:0;flex:none;accent-color:var(--hi)}
+#worldSetup .setup-toggle{display:flex;align-items:center;gap:8px;margin:12px 0 0;color:var(--hi);font-size:20px}
 #taxDlg{left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));z-index:30}
 #taxDlg label{display:flex;justify-content:space-between;margin:12px 0 2px;color:var(--dim);font-size:18px}
 #taxDlg input[type=range]{width:100%;accent-color:var(--hi)}
@@ -239,9 +246,9 @@ body.firemap #fireMapPanel{display:flex}
 .world-slot .slot-rename input{height:38px;padding:2px 8px;border:2px solid var(--line);border-radius:0;background:var(--ink);color:var(--txt);font:inherit;font-size:18px}
 .world-empty{margin:18px 0;color:var(--dim);font-size:21px}
 body.menu-screen #top,body.menu-screen #taxBtn,body.menu-screen #menu,body.menu-screen #side,body.menu-screen #inspector,body.menu-screen #cong,body.menu-screen #zoom,body.menu-screen #regionHint,body.menu-screen #bottom,body.menu-screen #tip,body.menu-screen #hover{visibility:hidden}
-@media (max-width:800px){.start-screen{padding:18px 6vw}.start-layout{grid-template-columns:1fr;gap:22px;padding:26px 0}.start-aside{justify-self:start;width:min(100%,390px);padding:10px}.preview-divider{margin:9px 0}.setup-grid{grid-template-columns:1fr;gap:16px;margin-top:18px}.setup-details{max-width:none}.page-content{padding:24px 0}.worlds-toolbar{margin-top:20px}}
-@media (max-width:560px){.start-screen{padding:12px 24px}.menu-topbar{width:auto;max-width:none;min-width:0}.start-layout{width:calc(100vw - 48px);max-width:100%;min-width:0;align-self:center;grid-template-columns:minmax(0,1fr);gap:16px;padding:16px 0}.menu-status{display:none}.start-copy{width:100%;min-width:0}.start-copy h1{font-size:54px}.start-description{width:100%;max-width:100%;margin:14px 0 18px;font-size:20px;overflow-wrap:anywhere}.start-actions{width:100%;max-width:none;grid-template-columns:minmax(0,1fr)}.menu-primary,.menu-secondary{min-height:44px}.start-aside{padding:9px}.menu-footer span:last-child{display:none}.page-shell{padding:10px 14px}.page-header{height:44px}.page-step{font-size:14px}.menu-wordmark{font-size:22px}.page-content{padding:18px 0}.page-intro h1{font-size:46px}.page-intro>p:last-child{font-size:18px}.setup-grid{margin-top:18px}.option-grid{gap:6px}.option-card{min-height:112px;padding:9px 8px}.option-card small{font-size:16px}.setup-details{padding:12px}.worlds-heading{align-items:flex-start;flex-direction:column;gap:14px}.worlds-new-button{width:100%}.worlds-toolbar{flex-wrap:wrap;margin-top:18px;font-size:14px}.worlds-toolbar-actions{gap:7px}.worlds-toolbar-actions>span{gap:5px}.world-save-button{padding:2px 6px;font-size:15px}.world-slots{grid-template-columns:1fr;max-height:none;overflow:visible}.world-slot{min-height:88px;padding:9px}.world-slot-actions{gap:4px}.world-slot-actions button{padding:2px 6px}.page-footer{font-size:14px}.page-footer span:last-child{max-width:48%;text-align:right}}
-@media (max-height:650px) and (min-width:801px){.page-content{padding:18px 0}.setup-grid{margin-top:14px}.setup-section+.setup-section{margin-top:12px}.option-card{min-height:96px}.worlds-toolbar{margin-top:16px}.world-slots{max-height:38vh}}
+@media (max-width:800px){.start-screen{padding:18px 6vw}.start-layout{grid-template-columns:1fr;gap:22px;padding:26px 0}.start-aside{justify-self:start;width:min(100%,390px);padding:10px}.preview-divider{margin:9px 0}.setup-grid{grid-template-columns:1fr;gap:16px}.setup-details{max-width:none}.page-content{padding:24px 0}.worlds-toolbar{margin-top:20px}}
+@media (max-width:560px){.start-screen{padding:12px 24px}.menu-topbar{width:auto;max-width:none;min-width:0}.start-layout{width:calc(100vw - 48px);max-width:100%;min-width:0;align-self:center;grid-template-columns:minmax(0,1fr);gap:16px;padding:16px 0}.menu-status{display:none}.start-copy{width:100%;min-width:0}.start-copy h1{font-size:54px}.start-description{width:100%;max-width:100%;margin:14px 0 18px;font-size:20px;overflow-wrap:anywhere}.start-actions{width:100%;max-width:none;grid-template-columns:minmax(0,1fr)}.menu-primary,.menu-secondary{min-height:44px}.start-aside{padding:9px}.menu-footer span:last-child{display:none}.page-shell{padding:10px 14px}.page-header{height:44px}.page-step{font-size:14px}.menu-wordmark{font-size:22px}.page-content{padding:18px 0}.page-intro h1{font-size:46px}.page-intro>p:last-child{font-size:18px}.option-grid{gap:6px}.option-card{min-height:112px;padding:9px 8px}.option-card small{font-size:16px}.setup-details{padding:12px}.worlds-heading{align-items:flex-start;flex-direction:column;gap:14px}.worlds-new-button{width:100%}.worlds-toolbar{flex-wrap:wrap;margin-top:18px;font-size:14px}.worlds-toolbar-actions{gap:7px}.worlds-toolbar-actions>span{gap:5px}.world-save-button{padding:2px 6px;font-size:15px}.world-slots{grid-template-columns:1fr;max-height:none;overflow:visible}.world-slot{min-height:88px;padding:9px}.world-slot-actions{gap:4px}.world-slot-actions button{padding:2px 6px}.page-footer{font-size:14px}.page-footer span:last-child{max-width:48%;text-align:right}}
+@media (max-height:650px) and (min-width:801px){.page-content{padding:18px 0}.setup-main{gap:14px}.setup-section+.setup-section{margin-top:12px}.option-card{min-height:96px}.worlds-toolbar{margin-top:16px}.world-slots{max-height:38vh}}
 @media (max-height:600px){.start-screen{padding-top:12px;padding-bottom:10px}.start-layout{padding:12px 0;gap:20px}.start-copy h1{font-size:clamp(42px,6vw,60px)}.start-description{margin:12px 0 16px}.start-aside{padding:9px}.preview-divider{margin:7px 0}.preview-stats{margin-top:9px}}
 @media (prefers-reduced-motion:reduce){.menu-primary,.menu-secondary,.option-card{transition:none}}
 @media (max-width:760px){#flyout{max-width:calc(100vw - 20px)}#side{display:none}#inspector{top:auto;bottom:190px;width:calc(100vw - 20px);max-height:40vh}.brand{display:none}}

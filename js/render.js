@@ -114,35 +114,62 @@ function drawDistricts(f, vx0, vy0, vx1, vy1) {
       if (c) f.drawImage(c, cx * CW * T, cy * CHH * T);
     }
 }
-// Power lines on the surface: wooden poles every so often along a street, and a
-// steel lattice where a heavy-duty pylon stands. Buried cable is drawn by
-// drawUnderground instead.
+// Power lines on the surface: a wooden pole with its crossarm and transformer
+// can every so often along a street, and a steel lattice pylon where a
+// heavy-duty tower stands. Buried cable is drawn by drawUnderground instead.
+function powerSeg(f, x0, y0, x1, y1, color) {
+  f.fillStyle = color;
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= steps; i++) {
+    f.fillRect(Math.round(x0 + (x1 - x0) * i / steps), Math.round(y0 + (y1 - y0) * i / steps), 1, 1);
+  }
+}
 function drawPowerSurface(f, vx0, vy0, vx1, vy1) {
   for (let ty = vy0; ty <= vy1; ty++) for (let tx = vx0; tx <= vx1; tx++) {
     const i = ty * MW + tx;
     if (!poleOn[i]) continue;
     const x = tx * T, y = ty * T;
-    f.fillStyle = '#22262f'; f.fillRect(x + 4, y + 5, 2, 4);
-    f.fillStyle = '#9aa0ae'; f.fillRect(x + 4, y + 1, 1, 7);
-    f.fillRect(x + 2, y + 2, 5, 1);
+    // wooden post, crossarm, two insulators and a grey transformer can
+    f.fillStyle = '#4a3622'; f.fillRect(x + 4, y + 2, 2, 7);
+    f.fillStyle = '#7d5f3f'; f.fillRect(x + 4, y + 2, 1, 7);
+    f.fillStyle = '#4a3622'; f.fillRect(x + 2, y + 2, 5, 1);
     f.fillStyle = '#ffd75e'; f.fillRect(x + 2, y + 1, 1, 1); f.fillRect(x + 6, y + 1, 1, 1);
+    f.fillStyle = '#9aa0ae'; f.fillRect(x + 6, y + 4, 2, 2);
+    f.fillStyle = '#5c6270'; f.fillRect(x + 6, y + 5, 2, 1);
   }
   for (const d of towers.values()) {
     if (d.x < vx0 - 1 || d.x > vx1 + 1 || d.y < vy0 - 1 || d.y > vy1 + 1) continue;
-    const x = (d.x - 1) * T, y = (d.y - 1) * T, w = 3 * T - 1;
-    f.fillStyle = '#5c6270';
-    f.fillRect(x + 2, y + 2, 2, w - 2);
-    f.fillRect(x + w - 2, y + 2, 2, w - 2);
-    f.fillRect(x + 4, y + 4, w - 8, 1);
-    f.fillRect(x + 4, y + w - 3, w - 8, 1);
-    f.fillStyle = '#8f95a4';
-    f.fillRect(x + 4, y + 4, 1, w - 7);
-    f.fillRect(x + w - 5, y + 4, 1, w - 7);
-    f.fillRect(x + 2, y + 2, w - 3, 1);
-    f.fillRect(x + 2, y + w - 2, w - 3, 1);
-    f.fillStyle = '#ffd75e';
-    f.fillRect(d.x * T, y + 1, 1, 1);
-    f.fillRect(d.x * T, y + w, 1, 1);
+    const x = (d.x - 1) * T, y = (d.y - 1) * T;
+    const cx = x + 13, foot = y + 25, peak = y + 3;
+    // tapering legs, wide at the footings and pinched at the peak
+    powerSeg(f, cx - 9, foot, cx - 2, peak, '#5c6270');
+    powerSeg(f, cx + 9, foot, cx + 2, peak, '#5c6270');
+    powerSeg(f, cx - 8, foot, cx - 3, peak, '#8f95a4');
+    powerSeg(f, cx + 8, foot, cx + 3, peak, '#8f95a4');
+    // lattice: a rung and a cross-brace at every level
+    for (let k = 1; k <= 6; k++) {
+      const t = k / 7;
+      const yy = Math.round(foot + (peak - foot) * t);
+      const half = Math.round(9 - 7 * t);
+      f.fillStyle = '#4c5260'; f.fillRect(cx - half, yy, half * 2 + 1, 1);
+      const ny = Math.round(foot + (peak - foot) * (k + 0.5) / 7);
+      const nh = Math.round(9 - 7 * (k + 0.5) / 7);
+      powerSeg(f, cx - half, yy, cx + nh, ny, '#4c5260');
+      powerSeg(f, cx + half, yy, cx - nh, ny, '#4c5260');
+    }
+    // two crossarms, each carrying insulator strings
+    for (const [ay, half] of [[peak + 2, 11], [peak + 8, 8]]) {
+      f.fillStyle = '#8f95a4'; f.fillRect(cx - half, ay, half * 2 + 1, 1);
+      f.fillStyle = '#6c7280'; f.fillRect(cx - half, ay + 1, half * 2 + 1, 1);
+      for (const ax of [cx - half + 1, cx - 2, cx + 1, cx + half - 1]) {
+        f.fillStyle = '#c8ccd4'; f.fillRect(ax, ay + 1, 1, 2);
+        f.fillStyle = '#ffd75e'; f.fillRect(ax, ay + 3, 1, 1);
+      }
+    }
+    // mast, beacon and concrete footings
+    f.fillStyle = '#5c6270'; f.fillRect(cx, y + 1, 1, peak - y);
+    f.fillStyle = '#e0503c'; f.fillRect(cx, y, 1, 1);
+    f.fillStyle = '#3a3d44'; f.fillRect(cx - 11, foot, 3, 2); f.fillRect(cx + 8, foot, 3, 2);
   }
 }
 function drawWorld(f, sx0, sy0, sx1, sy1) {

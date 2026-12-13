@@ -4,6 +4,7 @@
 let gameActive = false;
 let setupMode = 'sandbox', setupMapType = 'pregenerated', setupReturn = 'current';
 let setupDifficulty = 'normal', setupPlacement = 'requireEverything';
+let setupEvolution = false;
 let worldListReturn = 'start', helpFromStart = false;
 
 const startScreenEl = document.getElementById('startScreen');
@@ -103,9 +104,10 @@ function openWorldSetup() {
   document.getElementById('worldSetupError').textContent = '';
   document.getElementById('setupSaveText').value = '';
   document.getElementById('setupImportStatus').textContent = '';
-  setupDifficulty = 'normal'; setupPlacement = 'requireEverything';
+  setupDifficulty = 'normal'; setupPlacement = 'requireEverything'; setupEvolution = false;
   document.getElementById('worldDifficulty').value = setupDifficulty;
   document.getElementById('worldPlacement').value = setupPlacement;
+  document.getElementById('worldEvolution').checked = false;
   worldSetupEl.classList.remove('hidden');
   document.getElementById('worldName').focus();
 }
@@ -149,6 +151,7 @@ function createSelectedWorld() {
       taxSales: survival ? SURVIVAL_TAX.sales : 0,
       taxIncome: survival ? SURVIVAL_TAX.income : 0,
       powerRequired: true, mode: survival ? 'survival' : 'sandbox',
+      evolution: setupEvolution,
     };
     generateNewWorld(setupMapType, seed);
     resetFinance(survival ? SURVIVAL_START_COINS : 0);
@@ -337,6 +340,7 @@ document.getElementById('setupBack').onclick = closeWorldSetup;
 document.getElementById('createWorldBtn').onclick = createSelectedWorld;
 document.getElementById('worldDifficulty').onchange = e => { setupDifficulty = DIFFICULTIES.includes(e.target.value) ? e.target.value : 'normal'; };
 document.getElementById('worldPlacement').onchange = e => { setupPlacement = PLACEMENT_POLICIES.includes(e.target.value) ? e.target.value : 'requireEverything'; };
+document.getElementById('worldEvolution').onchange = e => { setupEvolution = !!e.target.checked; };
 document.getElementById('randomWorldSeed').onclick = () => {
   document.getElementById('worldSeedInput').value = String(randomWorldSeed());
 };

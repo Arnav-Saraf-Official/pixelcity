@@ -3,7 +3,7 @@
 // =====================================================================
 function newPerson(home) {
   return {id: nextAid++, home, job: 0, loc: home, carAt: home, lotFor: 0, state: 'idle',
-    stayUntil: 0, worked: -1, worker: Math.random() < 0.7,    mood: worldSettings.difficulty === 'ideal' ? 1 : 0.75, ideal: 0,
+    stayUntil: 0, worked: -1, seekUntil: 0, worker: Math.random() < 0.7,    mood: worldSettings.difficulty === 'ideal' ? 1 : 0.75, ideal: 0,
     // Mood drivers. A person's overall mood is a blend of these, so a good job
     // cannot fully hide an exhausting commute or a sick household.
     moodWork: 0.75, moodHome: 0.75, moodHealth: 0.85, moodSafety: 0.8,
@@ -734,14 +734,19 @@ function minuteTick() {
     const homeCaution = clamp(1 - homeIll * 0.45, 0.45, 1);
     if (a.loc === a.home) {
       if (asleepAt(a, h)) { const H = B(a.home); if (H) H.asleep++; continue; }
-      if (h >= Math.max(6, wakeToday(a)) && h < 11 && a.worked !== day && a.worker) {
-        if (Math.random() < 0.0075) {
-          a.worked = day;
+      if (h >= Math.max(6, wakeToday(a)) && h < 11 && a.worked !== day && a.worker && gameMin >= (a.seekUntil || 0)) {
+        if (Math.random() < 0.02) {
           if (!a.job) assignJob(a);
           else if (Math.random() < 0.4) reconsiderJob(a);
-          // Most people still go in, but a household with illness loses some
-          // work trips instead of only the person who is actually sick.
-          if (a.job && Math.random() < homeCaution) go(a, a.job, 'work');
+          // The day only counts as worked once there is a job to go to. Someone
+          // still looking keeps trying every half hour instead of quietly
+          // giving up until tomorrow, which is what left whole cities idle.
+          if (a.job) {
+            a.worked = day;
+            // Most people still go in, but a household with illness loses some
+            // work trips instead of only the person who is actually sick.
+            if (Math.random() < homeCaution) go(a, a.job, 'work');
+          } else a.seekUntil = gameMin + 20 + Math.random() * 40;
         }
       } else if (h >= 9 && h < Math.min(21, a.bed - 1.5) && Math.random() < 0.0013 * homeCaution) {
         leisure(a, B(a.home));
@@ -760,6 +765,9 @@ function minuteTick() {
     for (const a of agents) { const s = sum.get(a.home); if (s) { s[0] += a.mood; s[1]++; } else sum.set(a.home, [a.mood, 1]); }
     for (const [id, s] of sum) { const b = B(id); if (b) b.mood = s[0] / s[1]; }
   }
+  // Evolution mode grows the city itself; it does nothing unless the world was
+  // created with it switched on.
+  if (typeof evolutionTick === 'function') evolutionTick();
 }
 
 // =====================================================================

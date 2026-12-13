@@ -217,6 +217,9 @@ function serialize() {
     state: savedBuildings.map((b, i) => [i, Number.isFinite(b.stock) ? b.stock : null, b.inventory || null, b.byproducts || null, b.policy || null]),
     districts: [...districts.values()].map(d => [d.id, d.name, d.color]),
     dlayer: rle(districtLayer),
+    // Where evolution mode may grow the city: one rectangle and its street grid
+    // per town, so growth carries on from the same edge after a reload.
+    plan: citySites.map(t => [t.x, t.y, t.w, t.h, t.xs.slice(0, 40), t.ys.slice(0, 40), t.island ? 1 : 0]),
     lines: freightLines.map(l => [l.id, l.stops.slice(), l.color]),
     wx: [WEATHER.kind, Math.round(WEATHER.until)],
     // The running city travels with the map: people, jobs, traffic, trains,
@@ -381,6 +384,17 @@ function loadData(d) {
   }
   markDistrictsDirty();
   if (Array.isArray(d.wx) && WEATHER_KINDS[d.wx[0]]) { WEATHER.kind = d.wx[0]; WEATHER.until = d.wx[1]; }
+  // Evolution growth resumes from the outline the save was written with.
+  citySites = [];
+  if (Array.isArray(d.plan)) for (const e of d.plan.slice(0, 8)) {
+    if (!Array.isArray(e) || e.length < 6) continue;
+    const [x, y, w, h] = e;
+    if (!isInt(x, 0, MW - 8) || !isInt(y, 0, MH - 8) || !isInt(w, 8, MW) || !isInt(h, 8, MH)) continue;
+    const xs = Array.isArray(e[4]) ? e[4].filter(v => isInt(v, 0, MW - 1)).slice(0, 40) : [];
+    const ys = Array.isArray(e[5]) ? e[5].filter(v => isInt(v, 0, MH - 1)).slice(0, 40) : [];
+    if (xs.length < 2 || ys.length < 2) continue;
+    citySites.push({x, y, w, h, main: false, island: !!e[6], xs, ys});
+  }
   const settings = d.settings || {};
   worldSettings = {
     difficulty: DIFFICULTIES.includes(settings.difficulty) ? settings.difficulty : 'normal',
@@ -392,6 +406,8 @@ function loadData(d) {
     powerRequired: Object.prototype.hasOwnProperty.call(settings, 'powerRequired') ? !!settings.powerRequired : false,
     // Saves written before survival existed are sandbox worlds and stay free.
     mode: settings.mode === 'survival' ? 'survival' : 'sandbox',
+    // Evolution mode is a world-creation choice; worlds saved without it never grow.
+    evolution: !!settings.evolution,
   };
   freightLines = [];
   nextLineId = 1;

@@ -615,7 +615,7 @@ function whyNot(type, x, y, ignoreRoad) {
   let wet = 0;
   for (let yy = y; yy < y + d.h; yy++) for (let xx = x; xx < x + d.w; xx++) {
     const i = yy * MW + xx;
-    if (tile[i] || bldAt[i] || trackOn[i] || platform[i]) return 'That spot is already taken.';
+    if (tile[i] || bldAt[i] || trackOn[i] || platform[i] || towerAt[i] >= 0) return 'That spot is already taken.';
     if (water[i]) { if (!d.water) return 'Buildings cannot sit on water.'; wet++; }
   }
   if (d.water && (wet === 0 || wet === d.w * d.h)) return 'A dock goes on the shoreline: part on land, part on water.';

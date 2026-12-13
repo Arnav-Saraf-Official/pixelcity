@@ -25,6 +25,7 @@
     <div class="chip"><b>Avg trip</b><span id="sTrip">-</span></div>
     <div class="chip"><b>Weather</b><span id="sWx">Sunny</span></div>
     <div class="chip"><b>Power</b><span id="sPow">0/0</span></div>
+    <div class="chip hidden" id="growthChip" title="Evolution mode"><b>Growth</b><span id="sGrow">0%</span></div>
     <div class="chip hidden" id="coinChip"><b>Coins</b><span id="sCoins">0</span></div>
   </div>
   <div id="materials" class="material-row hud-extra" aria-label="Generated material inventory"></div>
@@ -225,6 +226,7 @@
     <li><b>Freight:</b> farms, quarries, fisheries and rigs load their goods onto <b>trucks</b> at the kerb. Draw surface <b>Freight Track</b> (Transit tab, <kbd>I</kbd>) between <b>Train Yards</b>; each train carries 12-18 cars in runs of three, mixing passengers, materials, liquids and gas. Trains plan multi-stop tours between up to three yards, and a <b>Freight Line</b> tool gives chosen yards a dedicated loop. Track is split into signal blocks; a block turns red while a train holds the leg, and no two trains can occupy the same block. <b>Rail Signal</b> (<kbd>E</kbd>) adds a block boundary by hand. <b>Cargo Ports</b> send ships to other ports and islands, and <b>Distribution Terminals</b> sort truck cargo onto trains and quays. <b>Two-Way Track</b> lays a wide pair of lanes so trains pass each other without fusing into loops. Wherever track crosses a street a <b>crossing gate</b> appears automatically. Oil and gas buildings need a train yard or a warehouse within 5 blocks: trucks haul from the site to a warehouse, and the warehouse loads the trains.</li>
     <li><b>Electricity:</b> buildings keep standing without power, but they only offer jobs, produce goods and take deliveries when connected. A <b>Power Pole</b> (one tile, fine on streets) reaches 5 blocks, a <b>Heavy-Duty Pole</b> (3×3) reaches 10, and <b>Underground Cable</b> reaches 3 tiles. Power plants only start producing once a heavy-duty pole stands within 10 blocks. Turn on <b>Underground</b> and use its <b>Layers</b> menu to see metro and electricity separately. The requirement can be switched off in Settings.</li>
     <li><b>Services &amp; health:</b> every five minutes, each nearby building has a 25% chance of catching fire from a burning building. After 30 minutes, its building turns charred and stops functioning until bulldozed. Rain and thunderstorms have a 4% chance per fire each world minute to put it out. Use the <b>Fires</b> button to see every active fire on a fire-only region map; click a marker to jump to it. Illness keeps workers home and makes their households travel less; billboards can promote or demote health nearby.</li>
+    <li><b>Evolution mode:</b> a world created with <b>Evolution mode</b> grows by itself. Put down enough factories and material-producing job sites (farms, quarries, mines, logging camps, fisheries, rigs), keep around 900 units of stock in your warehouses, and the city starts extending its own streets, homes and workplaces. The <b>Growth</b> chip in the top bar shows how close you are.</li>
     <li><b>Region:</b> nine connected districts, all simulated at once. Zoom out past a whole district to see them all, then click one to build there. Cars, boats and planes travel across all of them.</li>
     <li>Turn on <b>Congestion</b> to see jams as a green-to-red gradient. <b>Underground</b> strips the surface away and shows the metro network: rails, junction blocks where lines meet, reversing blocks where a train can turn back, and the trains themselves. <b>Save &amp; share</b> in the menu makes a save file or a share code.</li>
   </ul>
@@ -300,12 +302,13 @@
       <span class="page-step">01 <i>/</i> 02</span>
     </header>
     <main class="page-content setup-content">
-      <div class="page-intro">
-        <p class="eyebrow">A NEW BEGINNING</p>
-        <h1 id="setupTitle">Set the scene.</h1>
-        <p>Choose the kind of city you want to make. You can always build at your own pace.</p>
-      </div>
       <div class="setup-grid">
+        <div class="setup-main">
+          <div class="page-intro">
+            <p class="eyebrow">A NEW BEGINNING</p>
+            <h1 id="setupTitle">Set the scene.</h1>
+            <p>Choose the kind of city you want to make. You can always build at your own pace.</p>
+          </div>
         <div class="setup-options">
           <section class="setup-section">
             <div class="section-heading"><span>01</span><h2>Choose your pace</h2></div>
@@ -330,6 +333,7 @@
             </div>
           </section>
         </div>
+        </div>
         <aside class="setup-details">
           <p class="eyebrow">YOUR WORLD</p>
           <label for="worldName">World name</label>
@@ -342,6 +346,8 @@
           <label for="worldPlacement">Building requirements</label>
           <select id="worldPlacement"><option value="requireEverything" selected>Require everything</option><option value="lenientRoads">Roads can be missing</option></select>
           <p class="field-hint">Road leniency never skips shoreline, resource, rail, train-yard, or research requirements.</p>
+          <label class="sound-toggle setup-toggle" for="worldEvolution"><input type="checkbox" id="worldEvolution"> <span>Evolution mode</span></label>
+          <p class="field-hint">Once you have enough factories and material-producing job sites, and enough stock in your warehouses, the city starts expanding on its own.</p>
           <p id="worldSetupError" class="form-error" role="alert"></p>
           <button id="createWorldBtn" class="menu-primary create-world-button">Create world <span aria-hidden="true">→</span></button>
           <div class="setup-import">
@@ -437,6 +443,7 @@
 <script src="js/ui.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
+<script src="js/evolution.js"></script>
 <script src="js/live.js"></script>
 <script src="js/save.js"></script>
 <script src="js/stats.js"></script>
